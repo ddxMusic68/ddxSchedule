@@ -108,6 +108,7 @@ Tests live in the `test/` directory and run with `flutter test`.
 - [X] add zoom to timeline
 - [ ] make zoom work with scroll wheel
 - [X] shrink top and bottom nav bars
-- [ ] alternate colors
+- [X] alternate colors
+- [ ] make errors red and come up from the bottom of the screen
 
 ## Changelog

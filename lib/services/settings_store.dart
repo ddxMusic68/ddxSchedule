@@ -6,6 +6,8 @@ abstract class SettingsStore {
   Future<Map<String, dynamic>> load();
 
   Future<void> save(Map<String, dynamic> json);
+
+  Future<void> clear();
 }
 
 class FileSettingsStore implements SettingsStore {
@@ -26,5 +28,13 @@ class FileSettingsStore implements SettingsStore {
   Future<void> save(Map<String, dynamic> json) async {
     final file = await _file;
     await file.writeAsString(jsonEncode(json));
+  }
+
+  @override
+  Future<void> clear() async {
+    final file = await _file;
+    if (await file.exists()) {
+      await file.delete();
+    }
   }
 }

@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import '../models/day_of_week.dart';
 import '../models/day_type_model.dart';
 import '../models/time_block_model.dart';
 import '../services/database_service.dart';
+import '../services/schedule_codec.dart';
 import '../services/schedule_store.dart';
 
 class ScheduleProvider extends ChangeNotifier {
@@ -105,6 +108,27 @@ class ScheduleProvider extends ChangeNotifier {
   Future<void> assignDayType(Weekday day, String? dayTypeId) async {
     _weekMapping = {..._weekMapping, day: dayTypeId};
     await _persist();
+  }
+
+  String exportJson() {
+    return jsonEncode(
+      scheduleToJson(dayTypes: _dayTypes, weekMapping: _weekMapping),
+    );
+  }
+
+  Future<void> importJson(String content) async {
+    final data = scheduleFromJson(jsonDecode(content) as Map<String, dynamic>);
+    _dayTypes = data.dayTypes;
+    _weekMapping = data.weekMapping;
+    await _persist();
+  }
+
+  Future<void> clearAll() async {
+    await _store.clear();
+    _dayTypes = [];
+    _weekMapping = {};
+    _revision++;
+    notifyListeners();
   }
 
   Future<void> _persist() async {

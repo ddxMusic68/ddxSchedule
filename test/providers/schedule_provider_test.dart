@@ -113,4 +113,120 @@ void main() {
     expect(provider.dayTypes, isEmpty);
     expect(provider.weekMapping, isEmpty);
   });
+
+  test('exportJson and importJson round-trip replaces the schedule', () async {
+    final provider = buildProvider();
+    await provider.load();
+    const dayType = DayType(
+      id: 'd1',
+      name: 'Workday',
+      description: 'Office',
+      timeBlocks: [
+        TimeBlock(
+          id: 'b1',
+          name: 'Standup',
+          startMinutes: 540,
+          endMinutes: 570,
+        ),
+      ],
+    );
+    await provider.addDayType(dayType);
+    await provider.assignDayType(Weekday.monday, dayType.id);
+
+    final json = provider.exportJson();
+
+    final other = buildProvider();
+    await other.load();
+    await other.addDayType(const DayType(id: 'd2', name: 'Weekend'));
+    await other.assignDayType(Weekday.sunday, 'd2');
+
+    await other.importJson(json);
+
+    expect(other.dayTypes, hasLength(1));
+    expect(other.getDayTypeById('d1')!.name, 'Workday');
+    expect(other.getDayTypeById('d1')!.timeBlocks.first.name, 'Standup');
+    expect(other.dayTypeForWeekday(Weekday.monday)?.id, 'd1');
+    expect(other.dayTypeForWeekday(Weekday.sunday), isNull);
+
+    final reloaded = buildProvider();
+    await reloaded.load();
+    expect(reloaded.dayTypes, hasLength(1));
+    expect(reloaded.dayTypeForWeekday(Weekday.monday)?.id, 'd1');
+  });
+
+  test('importJson throws on invalid content', () async {
+    final provider = buildProvider();
+    await provider.load();
+    await expectLater(
+      provider.importJson('not json'),
+      throwsFormatException,
+    );
+    await expectLater(
+      provider.importJson('{"week": {}}'),
+      throwsFormatException,
+    );
+  });
+
+  test('clearAll empties the schedule and persists', () async {
+    final provider = buildProvider();
+    await provider.load();
+    const dayType = DayType(id: 'd1', name: 'Workday');
+    await provider.addDayType(dayType);
+    await provider.assignDayType(Weekday.monday, dayType.id);
+
+    await provider.clearAll();
+
+    expect(provider.dayTypes, isEmpty);
+    expect(provider.weekMapping, isEmpty);
+
+    final reloaded = buildProvider();
+    await reloaded.load();
+    expect(reloaded.dayTypes, isEmpty);
+    expect(reloaded.weekMapping, isEmpty);
+  });
+
+  test('export to a real file can be imported back', () async {
+    final source = buildProvider();
+    await source.load();
+    const dayType = DayType(
+      id: 'd1',
+      name: 'Workday',
+      timeBlocks: [
+        TimeBlock(
+          id: 'b1',
+          name: 'Standup',
+          startMinutes: 540,
+          endMinutes: 570,
+        ),
+      ],
+    );
+    await source.addDayType(dayType);
+    await source.assignDayType(Weekday.wednesday, dayType.id);
+
+    final backupFile = File('${tempDir.path}/backup.json');
+    await backupFile.writeAsString(source.exportJson());
+
+    final target = buildProvider();
+    await target.load();
+    await target.addDayType(const DayType(id: 'd2', name: 'Weekend'));
+    await target.importJson(await backupFile.readAsString());
+
+    expect(target.dayTypes, hasLength(1));
+    expect(target.getDayTypeById('d1')!.timeBlocks.first.name, 'Standup');
+    expect(target.dayTypeForWeekday(Weekday.wednesday)?.id, 'd1');
+  });
+
+  test('importJson reports the format problem on a non-backup file', () async {
+    final provider = buildProvider();
+    await provider.load();
+    Object? error;
+    try {
+      await provider.importJson('{"themeMode": "system"}');
+    } catch (e) {
+      error = e;
+    }
+    expect(error, isA<FormatException>());
+    expect('$error', contains('expected "dayTypes"'));
+    expect('$error', contains('themeMode'));
+  });
 }

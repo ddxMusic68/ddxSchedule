@@ -47,4 +47,11 @@ class SettingsProvider extends ChangeNotifier {
       'remindersEnabled': _remindersEnabled,
     });
   }
+
+  Future<void> reset() async {
+    await _store.clear();
+    _themeMode = AppThemeMode.system;
+    _remindersEnabled = false;
+    notifyListeners();
+  }
 }

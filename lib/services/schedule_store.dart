@@ -18,4 +18,6 @@ abstract class ScheduleStore {
     required List<DayType> dayTypes,
     required Map<Weekday, String?> weekMapping,
   });
+
+  Future<void> clear();
 }

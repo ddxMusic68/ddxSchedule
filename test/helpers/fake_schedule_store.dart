@@ -20,4 +20,9 @@ class FakeScheduleStore implements ScheduleStore {
   }) async {
     _data = ScheduleData(dayTypes: dayTypes, weekMapping: weekMapping);
   }
+
+  @override
+  Future<void> clear() async {
+    _data = const ScheduleData(dayTypes: [], weekMapping: {});
+  }
 }

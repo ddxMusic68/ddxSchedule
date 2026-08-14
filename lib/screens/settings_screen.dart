@@ -1,8 +1,13 @@
+import 'dart:io';
+
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
+import '../providers/schedule_provider.dart';
 import '../providers/settings_provider.dart';
 import '../utils/constants.dart';
+import '../widgets/error_dialog.dart';
 import 'wip_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -66,24 +71,9 @@ class SettingsScreen extends StatelessWidget {
               ),
               const Divider(),
               const _SectionHeader(title: 'Data'),
-              _WipTile(
-                icon: Icons.upload_file,
-                title: 'Export Data',
-                subtitle: 'Save data to file',
-                feature: 'Export',
-              ),
-              _WipTile(
-                icon: Icons.download,
-                title: 'Import Data',
-                subtitle: 'Load data from file',
-                feature: 'Import',
-              ),
-              _WipTile(
-                icon: Icons.delete_outline,
-                title: 'Clear Local Data',
-                subtitle: 'Delete all data on this device',
-                feature: 'Clear local data',
-              ),
+              _ExportTile(),
+              _ImportTile(),
+              _ClearLocalDataTile(),
               _WipTile(
                 icon: Icons.cloud_off,
                 title: 'Clear Cloud Data',
@@ -103,6 +93,160 @@ class SettingsScreen extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+class _ExportTile extends StatelessWidget {
+  const _ExportTile();
+
+  Future<void> _export(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final location = await getSaveLocation(
+        suggestedName: 'ddx_schedule_backup.json',
+        acceptedTypeGroups: const [
+          XTypeGroup(label: 'JSON', extensions: ['json']),
+        ],
+      );
+      if (location == null || !context.mounted) return;
+      final json = context.read<ScheduleProvider>().exportJson();
+      await File(location.path).writeAsString(json);
+      messenger.showSnackBar(
+        SnackBar(content: Text('Exported to ${location.path}')),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      await showCopyableErrorDialog(
+        context,
+        title: 'Export failed',
+        error: e,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: const Icon(Icons.upload_file),
+      title: const Text('Export Data'),
+      subtitle: const Text('Save data to file'),
+      onTap: () => _export(context),
+    );
+  }
+}
+
+class _ImportTile extends StatelessWidget {
+  const _ImportTile();
+
+  Future<void> _import(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final file = await openFile(
+        acceptedTypeGroups: const [
+          XTypeGroup(label: 'JSON', extensions: ['json']),
+        ],
+      );
+      if (file == null || !context.mounted) return;
+      final content = await file.readAsString();
+      if (!context.mounted) return;
+
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Replace current schedule?'),
+          content: const Text(
+            'Importing will replace all current day types and week '
+            'assignments with the contents of the file.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Replace'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !context.mounted) return;
+
+      await context.read<ScheduleProvider>().importJson(content);
+      messenger.showSnackBar(const SnackBar(content: Text('Schedule imported')));
+    } catch (e) {
+      if (!context.mounted) return;
+      await showCopyableErrorDialog(
+        context,
+        title: 'Import failed',
+        error: e,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: const Icon(Icons.download),
+      title: const Text('Import Data'),
+      subtitle: const Text('Load data from file'),
+      onTap: () => _import(context),
+    );
+  }
+}
+
+class _ClearLocalDataTile extends StatelessWidget {
+  const _ClearLocalDataTile();
+
+  Future<void> _clear(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Clear local data?'),
+        content: const Text(
+          'This will permanently delete all day types, week assignments, '
+          'and settings on this device.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Clear'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      await context.read<ScheduleProvider>().clearAll();
+      if (!context.mounted) return;
+      await context.read<SettingsProvider>().reset();
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Local data cleared')),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      await showCopyableErrorDialog(
+        context,
+        title: 'Clear failed',
+        error: e,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: const Icon(Icons.delete_outline),
+      title: const Text('Clear Local Data'),
+      subtitle: const Text('Delete all data on this device'),
+      onTap: () => _clear(context),
     );
   }
 }

@@ -34,4 +34,19 @@ void main() {
     expect(provider.themeMode, AppThemeMode.system);
     expect(provider.remindersEnabled, isFalse);
   });
+
+  test('reset clears saved settings and restores defaults', () async {
+    final store = FakeSettingsStore({
+      'themeMode': 'dark',
+      'remindersEnabled': true,
+    });
+    final provider = SettingsProvider(store: store);
+    await provider.loadSettings();
+
+    await provider.reset();
+
+    expect(provider.themeMode, AppThemeMode.system);
+    expect(provider.remindersEnabled, isFalse);
+    expect(store.data, isEmpty);
+  });
 }

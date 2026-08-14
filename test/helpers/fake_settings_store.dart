@@ -12,4 +12,9 @@ class FakeSettingsStore implements SettingsStore {
   Future<void> save(Map<String, dynamic> json) async {
     data = Map.of(json);
   }
+
+  @override
+  Future<void> clear() async {
+    data = {};
+  }
 }

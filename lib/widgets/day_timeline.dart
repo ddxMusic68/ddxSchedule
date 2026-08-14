@@ -394,7 +394,7 @@ class _TimelineBody extends StatelessWidget {
                 ],
               ),
             ),
-          for (final block in blocks)
+          for (final (index, block) in blocks.indexed)
             Positioned(
               left: _labelWidth + 8,
               right: 8,
@@ -402,6 +402,7 @@ class _TimelineBody extends StatelessWidget {
               height: math.max(block.durationMinutes / 60 * hourHeight - 4, 4),
               child: _TimeBlockBar(
                 block: block,
+                index: index,
                 selected: selectedBlockId == block.id,
                 onTap: onBlockTap == null ? null : () => onBlockTap!(block),
               ),
@@ -415,18 +416,23 @@ class _TimelineBody extends StatelessWidget {
 class _TimeBlockBar extends StatelessWidget {
   const _TimeBlockBar({
     required this.block,
+    required this.index,
     this.selected = false,
     this.onTap,
   });
 
   final TimeBlock block;
+  final int index;
   final bool selected;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final foreground = scheme.onSecondaryContainer;
+    final alternate = index.isOdd;
+    final foreground = alternate
+        ? scheme.onTertiaryContainer
+        : scheme.onSecondaryContainer;
     return GestureDetector(
       key: ValueKey('time-block-${block.id}'),
       onTap: onTap,
@@ -434,7 +440,9 @@ class _TimeBlockBar extends StatelessWidget {
         width: double.infinity,
         clipBehavior: Clip.hardEdge,
         decoration: BoxDecoration(
-          color: scheme.secondaryContainer,
+          color: alternate
+              ? scheme.tertiaryContainer
+              : scheme.secondaryContainer,
           borderRadius: BorderRadius.circular(4),
           border: Border.all(
             color: selected ? scheme.primary : foreground.withValues(alpha: 0.2),
