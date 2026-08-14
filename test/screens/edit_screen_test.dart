@@ -39,6 +39,63 @@ void main() {
     expect(provider.dayTypes.first.name, 'Weekend');
   });
 
+  testWidgets('keeps a multiline day type description', (tester) async {
+    final provider = buildProvider();
+    await provider.load();
+
+    await tester.pumpWidget(wrap(provider));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Add Day Type'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Weekend');
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'Relax.\nNo meetings.',
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Relax.\nNo meetings.'), findsOneWidget);
+    expect(provider.dayTypes.first.description, 'Relax.\nNo meetings.');
+  });
+
+  testWidgets('shows a multiline time block description in the list',
+      (tester) async {
+    const dayType = DayType(id: 'd1', name: 'Workday');
+    final provider = buildProvider(
+      const ScheduleData(dayTypes: [dayType], weekMapping: {}),
+    );
+    await provider.load();
+
+    await tester.pumpWidget(wrap(provider));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Time Blocks'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Focus');
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'Deep work.\nNo distractions.',
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('9:00 AM - 5:00 PM - Deep work.\nNo distractions.'),
+      findsOneWidget,
+    );
+    expect(
+      provider.getDayTypeById('d1')!.timeBlocks.first.description,
+      'Deep work.\nNo distractions.',
+    );
+  });
+
   testWidgets('adds a time block to an existing day type', (tester) async {
     const dayType = DayType(id: 'd1', name: 'Workday');
     final provider = buildProvider(

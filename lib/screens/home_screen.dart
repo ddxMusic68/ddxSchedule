@@ -213,8 +213,6 @@ class _SummaryHeader extends StatelessWidget {
             Expanded(
               child: Text(
                 description,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.right,
                 style: TextStyle(color: foreground.withValues(alpha: 0.8)),
               ),

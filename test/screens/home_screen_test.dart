@@ -87,6 +87,41 @@ void main() {
     );
   });
 
+  testWidgets('header shows a multiline description without truncation',
+      (tester) async {
+    const dayType = DayType(
+      id: 'd1',
+      name: 'Workday',
+      timeBlocks: [
+        TimeBlock(
+          id: 'b1',
+          name: 'Standup',
+          description: 'Team sync\nDaily roundup',
+          startMinutes: 540,
+          endMinutes: 570,
+        ),
+      ],
+    );
+    final selected = DateTime(2026, 8, 14, 9, 15);
+    final provider = buildProvider(ScheduleData(
+      dayTypes: const [dayType],
+      weekMapping: {
+        Weekday.fromDateTime(selected): 'd1',
+      },
+    ));
+    await provider.load();
+
+    await tester.pumpWidget(wrap(provider, clock: () => selected));
+    await tester.pump();
+
+    final header = find.byKey(const ValueKey('current-block-header'));
+    final description = tester.widget<Text>(
+      find.descendant(of: header, matching: find.text('Team sync\nDaily roundup')),
+    );
+    expect(description.maxLines, isNull);
+    expect(description.overflow, isNull);
+  });
+
   testWidgets('shows a hint when no day type is assigned', (tester) async {
     final provider = buildProvider();
     await provider.load();

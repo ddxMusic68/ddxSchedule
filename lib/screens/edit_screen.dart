@@ -275,7 +275,7 @@ class _TimeBlocksTabState extends State<_TimeBlocksTab> {
                   title: Text(block.name),
                   subtitle: Text(
                     subtitle,
-                    maxLines: 1,
+                    maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                   ),
                   trailing: Row(
@@ -349,6 +349,7 @@ class _DayTypeFormDialogState extends State<_DayTypeFormDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: Text(widget.initial == null ? 'New Day Type' : 'Edit Day Type'),
       content: Form(
         key: _formKey,
@@ -365,6 +366,10 @@ class _DayTypeFormDialogState extends State<_DayTypeFormDialog> {
             TextFormField(
               controller: _descriptionController,
               decoration: const InputDecoration(labelText: 'Description'),
+              keyboardType: TextInputType.multiline,
+              textInputAction: TextInputAction.newline,
+              minLines: 3,
+              maxLines: 6,
             ),
           ],
         ),
@@ -389,6 +394,7 @@ class _TimeBlockFormDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: Text(initial == null ? 'New Time Block' : 'Edit Time Block'),
       content: TimeBlockEditor(
         initial: initial,

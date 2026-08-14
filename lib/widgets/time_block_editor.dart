@@ -108,6 +108,10 @@ class _TimeBlockEditorState extends State<TimeBlockEditor> {
           TextFormField(
             controller: _descriptionController,
             decoration: const InputDecoration(labelText: 'Description'),
+            keyboardType: TextInputType.multiline,
+            textInputAction: TextInputAction.newline,
+            minLines: 3,
+            maxLines: 6,
           ),
           const SizedBox(height: 16),
           Row(
