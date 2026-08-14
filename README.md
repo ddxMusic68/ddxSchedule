@@ -1,6 +1,13 @@
 ## Description
 
+A scheduling app where you can block off times of your day using reusable day types.
+
 ## Features
+
+- Home screen with a scrollable 24-hour timeline that places time blocks at their time of day.
+- Weekly screen to assign a day type (e.g. workday, restday) to each day of the week.
+- Edit screen to create day types and add non-overlapping time blocks to them.
+- Local JSON persistence (survives restarts). Dropbox sync is planned but not implemented.
 
 ## Dropbox Sync Setup
 
@@ -19,13 +26,40 @@ Once connected, use **Sync Now** in settings to sync manually. Auto-sync runs on
 
 ```
 lib/
-
+├── app.dart                  # MainApp (theme + providers) and AppShell (bottom nav)
+├── main.dart                 # Entrypoint
+├── models/
+│   ├── day_of_week.dart      # Weekday enum
+│   ├── day_type_model.dart   # DayType (name, color, time blocks)
+│   └── time_block_model.dart # TimeBlock (start/end minutes, color)
+├── providers/
+│   ├── schedule_provider.dart# Day types + week mapping state, JSON persistence
+│   └── settings_provider.dart# Theme preference
+├── screens/
+│   ├── edit_screen.dart      # Create/edit day types and time blocks
+│   ├── home_screen.dart      # Day timeline view
+│   ├── settings_screen.dart
+│   ├── weekly_screen.dart    # Assign day types to weekdays
+│   └── wip_screen.dart
+├── services/
+│   ├── database_service.dart # File-backed ScheduleStore (schedule.json)
+│   └── schedule_store.dart   # ScheduleStore interface + ScheduleData
+├── utils/
+│   ├── constants.dart
+│   ├── ids.dart
+│   └── time_format.dart
+└── widgets/
+    ├── day_timeline.dart     # 24h scrollable timeline
+    └── week_menu.dart        # 7-day selector
 ```
 
 ## Dependencies
 
 | Package | Purpose |
 |---|---|
+| provider | State management (settings + schedule) |
+| path_provider | Locate documents directory for JSON storage |
+| package_info_plus | Version info on the settings screen |
 
 ## Development
 
