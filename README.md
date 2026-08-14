@@ -104,7 +104,10 @@ Tests live in the `test/` directory and run with `flutter test`.
 - [ ] finish readme
 - [ ] make icon
 - [X] remove colors
-- [ ] make blocks expandable
-- [ ] add zoom to timeline
+- [X] make blocks expandable
+- [X] add zoom to timeline
+- [ ] make zoom work with scroll wheel
+- [X] shrink top and bottom nav bars
+- [ ] alternate colors
 
 ## Changelog

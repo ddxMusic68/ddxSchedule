@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/day_of_week.dart';
-import '../models/day_type_model.dart';
 import '../models/time_block_model.dart';
 import '../providers/schedule_provider.dart';
 import '../utils/time_format.dart';
@@ -9,7 +8,9 @@ import '../widgets/day_timeline.dart';
 import 'settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.clock = DateTime.now});
+
+  final DateTime Function() clock;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -27,7 +28,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
+    final now = widget.clock();
     _selectedDate = DateTime(now.year, now.month, now.day);
   }
 
@@ -42,7 +43,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _goToToday() {
     setState(() {
       _selectedBlockId = null;
-      final now = DateTime.now();
+      final now = widget.clock();
       _selectedDate = DateTime(now.year, now.month, now.day);
     });
   }
@@ -56,21 +57,30 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) setState(() => _selectedBlockId = null);
   }
 
-  bool get _isToday {
-    final now = DateTime.now();
-    return _selectedDate == DateTime(now.year, now.month, now.day);
-  }
-
   @override
   Widget build(BuildContext context) {
     final schedule = context.watch<ScheduleProvider>();
     final weekday = Weekday.fromDateTime(_selectedDate);
     final dayType = schedule.dayTypeForWeekday(weekday);
     final blocks = dayType?.timeBlocks ?? const <TimeBlock>[];
+    final now = widget.clock();
+    final isToday = _selectedDate == DateTime(now.year, now.month, now.day);
+    final nowMinutes = now.hour * 60 + now.minute;
+    TimeBlock? currentBlock;
+    if (isToday) {
+      for (final block in blocks) {
+        if (nowMinutes >= block.startMinutes && nowMinutes < block.endMinutes) {
+          currentBlock = block;
+          break;
+        }
+      }
+    }
 
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 44,
         title: const Text('Home'),
+        titleTextStyle: Theme.of(context).textTheme.titleMedium,
         actions: [
           IconButton(
             icon: const Icon(Icons.settings),
@@ -89,12 +99,20 @@ class _HomeScreenState extends State<HomeScreen> {
           _DateBar(
             label:
                 '${weekday.label}, ${_months[_selectedDate.month - 1]} ${_selectedDate.day}, ${_selectedDate.year}',
-            showTodayButton: !_isToday,
+            showTodayButton: !isToday,
             onPrevious: () => _changeDay(-1),
             onNext: () => _changeDay(1),
             onToday: _goToToday,
           ),
-          if (dayType != null) _DayTypeHeader(dayType: dayType),
+          if (dayType != null)
+            _SummaryHeader(
+              title: currentBlock == null
+                  ? dayType.name
+                  : 'current: ${currentBlock.name}, '
+                      '${formatTime(currentBlock.startMinutes)}-'
+                      '${formatTime(currentBlock.endMinutes)}',
+              description: currentBlock?.description ?? dayType.description,
+            ),
           if (dayType == null)
             const _EmptyBanner(
               text: 'No day type assigned for this day. Assign one in the Week tab.',
@@ -106,7 +124,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Expanded(
             child: DayTimeline(
               blocks: blocks,
-              now: _isToday ? DateTime.now() : null,
+              now: isToday ? now : null,
               selectedBlockId: _selectedBlockId,
               onBlockTap: _showBlockDetails,
             ),
@@ -165,16 +183,18 @@ class _DateBar extends StatelessWidget {
   }
 }
 
-class _DayTypeHeader extends StatelessWidget {
-  const _DayTypeHeader({required this.dayType});
+class _SummaryHeader extends StatelessWidget {
+  const _SummaryHeader({required this.title, required this.description});
 
-  final DayType dayType;
+  final String title;
+  final String description;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final foreground = scheme.onPrimaryContainer;
     return Container(
+      key: const ValueKey('current-block-header'),
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
@@ -185,14 +205,14 @@ class _DayTypeHeader extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              dayType.name,
+              title,
               style: TextStyle(color: foreground, fontWeight: FontWeight.bold),
             ),
           ),
-          if (dayType.description.isNotEmpty)
+          if (description.isNotEmpty)
             Expanded(
               child: Text(
-                dayType.description,
+                description,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.right,

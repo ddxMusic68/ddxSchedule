@@ -115,6 +115,33 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('shrinks text to fit short blocks', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            height: 480,
+            child: const DayTimeline(
+              blocks: [
+                TimeBlock(
+                  id: 'b1',
+                  name: 'Focus',
+                  startMinutes: 0,
+                  endMinutes: 30,
+                ),
+              ],
+              now: null,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Focus'), findsOneWidget);
+    expect(find.text('12:00 AM-12:30 AM'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('tapping a block reports it via onBlockTap', (tester) async {
     const blocks = [
       TimeBlock(
@@ -143,5 +170,45 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('time-block-b1')));
     expect(tapped?.id, 'b1');
+  });
+
+  testWidgets('zoom controls reveal text on short blocks and Fit restores',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            height: 480,
+            child: const DayTimeline(
+              blocks: [
+                TimeBlock(
+                  id: 'b1',
+                  name: 'Focus',
+                  startMinutes: 540,
+                  endMinutes: 555,
+                ),
+              ],
+              now: null,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Focus'), findsNothing);
+
+    await tester.tap(find.byTooltip('Zoom in'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Zoom in'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Zoom in'));
+    await tester.pump();
+
+    expect(find.text('Focus'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Fit'));
+    await tester.pump();
+
+    expect(find.text('Focus'), findsNothing);
   });
 }

@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widget_previews.dart';
 import '../models/time_block_model.dart';
 import '../utils/constants.dart';
@@ -41,7 +43,13 @@ class DayTimeline extends StatefulWidget {
 }
 
 class _DayTimelineState extends State<DayTimeline> {
+  static const double _zoomStep = 1.5;
+  static const double _minZoom = 1.0;
+  static const double _maxZoom = 8.0;
+
   final ScrollController _controller = ScrollController();
+  double _zoom = 1.0;
+  double _lastHourHeight = 0;
 
   @override
   void initState() {
@@ -63,11 +71,20 @@ class _DayTimelineState extends State<DayTimeline> {
     super.dispose();
   }
 
+  void _setZoom(double zoom) {
+    final clamped = zoom.clamp(_minZoom, _maxZoom);
+    if (clamped != _zoom) setState(() => _zoom = clamped);
+  }
+
+  void _applyZoomFactor(double factor) => _setZoom(_zoom * factor);
+
   void _jumpToNow() {
-    if (widget.fitToHeight) return;
+    if (widget.fitToHeight && _zoom <= 1.0) return;
     final now = widget.now;
     if (now == null || !_controller.hasClients) return;
-    final target = (now.hour - 2).clamp(0, 22) * widget.hourHeight;
+    final hourHeight =
+        _lastHourHeight > 0 ? _lastHourHeight : widget.hourHeight;
+    final target = (now.hour - 2).clamp(0, 22) * hourHeight;
     _controller.jumpTo(target.toDouble());
   }
 
@@ -76,20 +93,59 @@ class _DayTimelineState extends State<DayTimeline> {
     if (widget.fitToHeight) {
       return LayoutBuilder(
         builder: (context, constraints) {
-          final hourHeight =
+          final fitHourHeight =
               (constraints.maxHeight - 2 * _TimelineBody._verticalPadding) / 24;
-          return _TimelineBody(
-            blocks: widget.blocks,
-            hourHeight: hourHeight,
-            now: widget.now,
-            labelMode: _LabelMode.everyTwoHours,
-            selectedBlockId: widget.selectedBlockId,
-            onBlockTap: widget.onBlockTap,
+          final hourHeight = fitHourHeight * _zoom;
+          _lastHourHeight = hourHeight;
+          final labelMode = hourHeight >= 40
+              ? _LabelMode.everyHour
+              : _LabelMode.everyTwoHours;
+          final contentHeight = math.max(
+            24 * hourHeight + 2 * _TimelineBody._verticalPadding,
+            constraints.maxHeight,
+          );
+          return _PointerZoomRegion(
+            onZoomFactor: _applyZoomFactor,
+            onWheelZoomFactor: _applyZoomFactor,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: Scrollbar(
+                    controller: _controller,
+                    child: SingleChildScrollView(
+                      controller: _controller,
+                      child: SizedBox(
+                        height: contentHeight,
+                        child: _TimelineBody(
+                          blocks: widget.blocks,
+                          hourHeight: hourHeight,
+                          now: widget.now,
+                          labelMode: labelMode,
+                          selectedBlockId: widget.selectedBlockId,
+                          onBlockTap: widget.onBlockTap,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 4,
+                  right: 4,
+                  child: _ZoomControls(
+                    zoom: _zoom,
+                    onZoomIn: () => _applyZoomFactor(_zoomStep),
+                    onZoomOut: () => _applyZoomFactor(1 / _zoomStep),
+                    onFit: () => _setZoom(1.0),
+                  ),
+                ),
+              ],
+            ),
           );
         },
       );
     }
 
+    _lastHourHeight = widget.hourHeight;
     return Scrollbar(
       controller: _controller,
       child: SingleChildScrollView(
@@ -105,6 +161,145 @@ class _DayTimelineState extends State<DayTimeline> {
             onBlockTap: widget.onBlockTap,
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _PointerZoomRegion extends StatefulWidget {
+  const _PointerZoomRegion({
+    required this.child,
+    required this.onZoomFactor,
+    required this.onWheelZoomFactor,
+  });
+
+  final Widget child;
+  final ValueChanged<double> onZoomFactor;
+  final ValueChanged<double> onWheelZoomFactor;
+
+  @override
+  State<_PointerZoomRegion> createState() => _PointerZoomRegionState();
+}
+
+class _PointerZoomRegionState extends State<_PointerZoomRegion> {
+  final Map<int, Offset> _pointers = {};
+  double? _startDistance;
+  double _lastFactor = 1;
+
+  double _distance() {
+    final points = _pointers.values.toList();
+    if (points.length < 2) return 0;
+    return (points[0] - points[1]).distance;
+  }
+
+  void _onPointerDown(PointerDownEvent event) {
+    _pointers[event.pointer] = event.position;
+    if (_pointers.length == 2) {
+      _startDistance = _distance();
+      _lastFactor = 1;
+    }
+  }
+
+  void _onPointerMove(PointerMoveEvent event) {
+    if (!_pointers.containsKey(event.pointer)) return;
+    _pointers[event.pointer] = event.position;
+    final start = _startDistance;
+    if (start == null || start == 0 || _pointers.length < 2) return;
+    final factor = _distance() / start;
+    if (factor != _lastFactor) {
+      widget.onZoomFactor(factor / _lastFactor);
+      _lastFactor = factor;
+    }
+  }
+
+  void _removePointer(int id) {
+    _pointers.remove(id);
+    if (_pointers.length < 2) {
+      _startDistance = null;
+      _lastFactor = 1;
+    }
+  }
+
+  void _onPointerUp(PointerUpEvent event) => _removePointer(event.pointer);
+  void _onPointerCancel(PointerCancelEvent event) =>
+      _removePointer(event.pointer);
+
+  void _onPointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent) return;
+    if (!HardwareKeyboard.instance.isControlPressed &&
+        !HardwareKeyboard.instance.isMetaPressed) {
+      return;
+    }
+    final delta = event.scrollDelta.dy;
+    if (delta == 0) return;
+    GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+      widget.onWheelZoomFactor(math.pow(1.2, delta / 100).toDouble());
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: _onPointerDown,
+      onPointerMove: _onPointerMove,
+      onPointerUp: _onPointerUp,
+      onPointerCancel: _onPointerCancel,
+      onPointerSignal: _onPointerSignal,
+      child: widget.child,
+    );
+  }
+}
+
+class _ZoomControls extends StatelessWidget {
+  const _ZoomControls({
+    required this.zoom,
+    required this.onZoomIn,
+    required this.onZoomOut,
+    required this.onFit,
+  });
+
+  final double zoom;
+  final VoidCallback onZoomIn;
+  final VoidCallback onZoomOut;
+  final VoidCallback onFit;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surfaceContainerHighest,
+      elevation: 2,
+      borderRadius: BorderRadius.circular(8),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            icon: const Icon(Icons.remove, size: 18),
+            tooltip: 'Zoom out',
+            visualDensity: VisualDensity.compact,
+            onPressed: onZoomOut,
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(
+              '${zoom.toStringAsFixed(1)}x',
+              style: Theme.of(context).textTheme.labelSmall,
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.add, size: 18),
+            tooltip: 'Zoom in',
+            visualDensity: VisualDensity.compact,
+            onPressed: onZoomIn,
+          ),
+          IconButton(
+            icon: const Icon(Icons.fit_screen, size: 18),
+            tooltip: 'Fit',
+            visualDensity: VisualDensity.compact,
+            onPressed: onFit,
+          ),
+        ],
       ),
     );
   }
@@ -248,39 +443,42 @@ class _TimeBlockBar extends StatelessWidget {
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
+            if (constraints.maxHeight < 3) return const SizedBox.shrink();
             final showTime = constraints.maxHeight >= 34;
-            final showName = constraints.maxHeight >= 20;
-            if (!showName) return const SizedBox.shrink();
             return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    block.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: foreground,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      height: 1.2,
-                    ),
-                  ),
-                  if (showTime)
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      '${formatTime(block.startMinutes)}-'
-                      '${formatTime(block.endMinutes)}',
+                      block.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: foreground.withValues(alpha: 0.8),
-                        fontSize: 9,
+                        color: foreground,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
                         height: 1.2,
                       ),
                     ),
-                ],
+                    if (showTime)
+                      Text(
+                        '${formatTime(block.startMinutes)}-'
+                        '${formatTime(block.endMinutes)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: foreground.withValues(alpha: 0.8),
+                          fontSize: 9,
+                          height: 1.2,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             );
           },

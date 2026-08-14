@@ -14,10 +14,10 @@ void main() {
     return ScheduleProvider(store: FakeScheduleStore(data: data));
   }
 
-  Widget wrap(ScheduleProvider provider) {
+  Widget wrap(ScheduleProvider provider, {DateTime Function()? clock}) {
     return ChangeNotifierProvider<ScheduleProvider>.value(
       value: provider,
-      child: const MaterialApp(home: HomeScreen()),
+      child: MaterialApp(home: HomeScreen(clock: clock ?? DateTime.now)),
     );
   }
 
@@ -34,19 +34,57 @@ void main() {
         ),
       ],
     );
+    final selected = DateTime(2026, 8, 14, 12);
     final provider = buildProvider(ScheduleData(
       dayTypes: const [dayType],
       weekMapping: {
-        Weekday.fromDateTime(DateTime.now()): 'd1',
+        Weekday.fromDateTime(selected): 'd1',
       },
     ));
     await provider.load();
 
-    await tester.pumpWidget(wrap(provider));
+    await tester.pumpWidget(wrap(provider, clock: () => selected));
     await tester.pump();
 
     expect(find.text('Workday'), findsOneWidget);
     expect(find.byKey(const ValueKey('time-block-b1')), findsOneWidget);
+  });
+
+  testWidgets('shows the current time block in the header', (tester) async {
+    const dayType = DayType(
+      id: 'd1',
+      name: 'Workday',
+      timeBlocks: [
+        TimeBlock(
+          id: 'b1',
+          name: 'Standup',
+          description: 'Team sync',
+          startMinutes: 540,
+          endMinutes: 570,
+        ),
+      ],
+    );
+    final selected = DateTime(2026, 8, 14, 9, 15);
+    final provider = buildProvider(ScheduleData(
+      dayTypes: const [dayType],
+      weekMapping: {
+        Weekday.fromDateTime(selected): 'd1',
+      },
+    ));
+    await provider.load();
+
+    await tester.pumpWidget(wrap(provider, clock: () => selected));
+    await tester.pump();
+
+    final header = find.byKey(const ValueKey('current-block-header'));
+    expect(
+      find.descendant(of: header, matching: find.text('current: Standup, 9:00 AM-9:30 AM')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: header, matching: find.text('Team sync')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('shows a hint when no day type is assigned', (tester) async {
@@ -74,15 +112,16 @@ void main() {
         ),
       ],
     );
+    final selected = DateTime(2026, 8, 14, 12);
     final provider = buildProvider(ScheduleData(
       dayTypes: const [dayType],
       weekMapping: {
-        Weekday.fromDateTime(DateTime.now()): 'd1',
+        Weekday.fromDateTime(selected): 'd1',
       },
     ));
     await provider.load();
 
-    await tester.pumpWidget(wrap(provider));
+    await tester.pumpWidget(wrap(provider, clock: () => selected));
     await tester.pump();
 
     expect(find.text('Team sync'), findsNothing);
