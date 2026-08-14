@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import '../models/day_of_week.dart';
 import '../models/day_type_model.dart';
-import '../utils/constants.dart';
 
 class WeekMenu extends StatelessWidget {
   const WeekMenu({
@@ -42,13 +41,16 @@ class _DayTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = dayType?.color ?? AppColors.emptySquare;
-    final foreground = onColor(color);
+    final scheme = Theme.of(context).colorScheme;
+    final assigned = dayType != null;
+    final fill = assigned ? scheme.primaryContainer : scheme.surfaceContainerHighest;
+    final foreground =
+        assigned ? scheme.onPrimaryContainer : scheme.onSurfaceVariant;
 
     return Padding(
       padding: const EdgeInsets.all(3),
       child: Material(
-        color: color,
+        color: fill,
         borderRadius: BorderRadius.circular(10),
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
@@ -67,7 +69,7 @@ class _DayTile extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Icon(
-                  dayType == null ? Icons.block : Icons.check_circle,
+                  assigned ? Icons.check_circle : Icons.block,
                   size: 18,
                   color: foreground,
                 ),
@@ -92,16 +94,8 @@ class _DayTile extends StatelessWidget {
 
 @Preview(name: 'WeekMenu', size: Size(360, 420))
 Widget weekMenuPreview() {
-  const workday = DayType(
-    id: 'preview_work',
-    name: 'Work',
-    color: Color(0xFF00CC66),
-  );
-  const restday = DayType(
-    id: 'preview_rest',
-    name: 'Rest',
-    color: Color(0xFF4C6FFF),
-  );
+  const workday = DayType(id: 'preview_work', name: 'Work');
+  const restday = DayType(id: 'preview_rest', name: 'Rest');
   return WeekMenu(
     onDayTap: (_) {},
     assignments: {

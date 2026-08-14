@@ -1,5 +1,4 @@
 import 'package:ddx_schedule/models/time_block_model.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -10,7 +9,6 @@ void main() {
       description: 'Focus',
       startMinutes: 540,
       endMinutes: 1020,
-      color: Color(0xFF00CC66),
     );
 
     test('serializes to and from JSON', () {
@@ -20,7 +18,6 @@ void main() {
       expect(decoded.description, 'Focus');
       expect(decoded.startMinutes, 540);
       expect(decoded.endMinutes, 1020);
-      expect(decoded.color, const Color(0xFF00CC66));
     });
 
     test('serializes a missing description as empty', () {
@@ -38,21 +35,18 @@ void main() {
         name: 'a',
         startMinutes: 0,
         endMinutes: 60,
-        color: Colors.red,
       );
       const b = TimeBlock(
         id: 'b',
         name: 'b',
         startMinutes: 30,
         endMinutes: 90,
-        color: Colors.blue,
       );
       const c = TimeBlock(
         id: 'c',
         name: 'c',
         startMinutes: 60,
         endMinutes: 120,
-        color: Colors.green,
       );
       expect(a.overlapsWith(b), isTrue);
       expect(a.overlapsWith(c), isFalse);

@@ -3,9 +3,9 @@ import 'package:provider/provider.dart';
 import '../models/day_type_model.dart';
 import '../models/time_block_model.dart';
 import '../providers/schedule_provider.dart';
-import '../utils/constants.dart';
 import '../utils/ids.dart';
 import '../utils/time_format.dart';
+import '../widgets/time_block_editor.dart';
 
 class EditScreen extends StatelessWidget {
   const EditScreen({super.key});
@@ -104,14 +104,7 @@ class _DayTypesTab extends StatelessWidget {
               itemBuilder: (context, index) {
                 final dayType = schedule.dayTypes[index];
                 return ListTile(
-                  leading: Container(
-                    width: 24,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      color: dayType.color,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
+                  leading: Icon(Icons.event_note_outlined),
                   title: Text(dayType.name),
                   subtitle: Text(
                     dayType.description.isEmpty
@@ -240,24 +233,9 @@ class _TimeBlocksTabState extends State<_TimeBlocksTab> {
                       for (final dayType in dayTypes)
                         DropdownMenuItem(
                           value: dayType.id,
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 12,
-                                height: 12,
-                                decoration: BoxDecoration(
-                                  color: dayType.color,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Flexible(
-                                child: Text(
-                                  dayType.name,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
+                          child: Text(
+                            dayType.name,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                     ],
@@ -287,20 +265,13 @@ class _TimeBlocksTabState extends State<_TimeBlocksTab> {
               itemBuilder: (context, index) {
                 final block = resolved.timeBlocks[index];
                 final subtitle = block.description.isEmpty
-                    ? '${formatMinutes(block.startMinutes)} - '
-                        '${formatMinutes(block.endMinutes)}'
-                    : '${formatMinutes(block.startMinutes)} - '
-                        '${formatMinutes(block.endMinutes)} - '
+                    ? '${formatTime(block.startMinutes)} - '
+                        '${formatTime(block.endMinutes)}'
+                    : '${formatTime(block.startMinutes)} - '
+                        '${formatTime(block.endMinutes)} - '
                         '${block.description}';
                 return ListTile(
-                  leading: Container(
-                    width: 6,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: block.color,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
+                  leading: Icon(Icons.schedule_outlined),
                   title: Text(block.name),
                   subtitle: Text(
                     subtitle,
@@ -346,7 +317,6 @@ class _DayTypeFormDialogState extends State<_DayTypeFormDialog> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
   late final TextEditingController _descriptionController;
-  late Color _color;
 
   @override
   void initState() {
@@ -354,7 +324,6 @@ class _DayTypeFormDialogState extends State<_DayTypeFormDialog> {
     _nameController = TextEditingController(text: widget.initial?.name ?? '');
     _descriptionController =
         TextEditingController(text: widget.initial?.description ?? '');
-    _color = widget.initial?.color ?? AppColors.palette.first;
   }
 
   @override
@@ -372,7 +341,6 @@ class _DayTypeFormDialogState extends State<_DayTypeFormDialog> {
         id: widget.initial?.id ?? newId('daytype'),
         name: _nameController.text.trim(),
         description: _descriptionController.text.trim(),
-        color: _color,
         timeBlocks: widget.initial?.timeBlocks ?? const [],
       ),
     );
@@ -398,11 +366,6 @@ class _DayTypeFormDialogState extends State<_DayTypeFormDialog> {
               controller: _descriptionController,
               decoration: const InputDecoration(labelText: 'Description'),
             ),
-            const SizedBox(height: 16),
-            _ColorPicker(
-              selected: _color,
-              onChanged: (color) => setState(() => _color = color),
-            ),
           ],
         ),
       ),
@@ -417,208 +380,22 @@ class _DayTypeFormDialogState extends State<_DayTypeFormDialog> {
   }
 }
 
-class _TimeBlockFormDialog extends StatefulWidget {
+class _TimeBlockFormDialog extends StatelessWidget {
   const _TimeBlockFormDialog({this.initial, required this.existing});
 
   final TimeBlock? initial;
   final List<TimeBlock> existing;
 
   @override
-  State<_TimeBlockFormDialog> createState() => _TimeBlockFormDialogState();
-}
-
-class _TimeBlockFormDialogState extends State<_TimeBlockFormDialog> {
-  final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _nameController;
-  late final TextEditingController _descriptionController;
-  late int _startMinutes;
-  late int _endMinutes;
-  late Color _color;
-  bool _invalid = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _nameController = TextEditingController(text: widget.initial?.name ?? '');
-    _descriptionController =
-        TextEditingController(text: widget.initial?.description ?? '');
-    _startMinutes = widget.initial?.startMinutes ?? 9 * 60;
-    _endMinutes = widget.initial?.endMinutes ?? 17 * 60;
-    _color = widget.initial?.color ?? AppColors.palette[1];
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _descriptionController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _pickTime({required bool isStart}) async {
-    final current = isStart ? _startMinutes : _endMinutes;
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: current ~/ 60, minute: current % 60),
-    );
-    if (picked == null) return;
-    setState(() {
-      if (isStart) {
-        _startMinutes = picked.hour * 60 + picked.minute;
-      } else {
-        _endMinutes = picked.hour * 60 + picked.minute;
-      }
-      _invalid = false;
-    });
-  }
-
-  void _submit() {
-    if (!_formKey.currentState!.validate()) return;
-    if (_endMinutes <= _startMinutes) {
-      setState(() => _invalid = true);
-      return;
-    }
-    final block = TimeBlock(
-      id: widget.initial?.id ?? newId('block'),
-      name: _nameController.text.trim(),
-      description: _descriptionController.text.trim(),
-      startMinutes: _startMinutes,
-      endMinutes: _endMinutes,
-      color: _color,
-    );
-    final overlaps = widget.existing
-        .any((b) => b.id != block.id && b.overlapsWith(block));
-    if (overlaps) {
-      setState(() => _invalid = true);
-      return;
-    }
-    Navigator.pop(context, block);
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return AlertDialog(
-      title: Text(widget.initial == null ? 'New Time Block' : 'Edit Time Block'),
-      content: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextFormField(
-              controller: _nameController,
-              decoration: const InputDecoration(labelText: 'Name'),
-              validator: (value) =>
-                  (value == null || value.trim().isEmpty) ? 'Enter a name' : null,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _descriptionController,
-              decoration: const InputDecoration(labelText: 'Description'),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: _TimePickerField(
-                    label: 'Start',
-                    minutes: _startMinutes,
-                    onTap: () => _pickTime(isStart: true),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _TimePickerField(
-                    label: 'End',
-                    minutes: _endMinutes,
-                    onTap: () => _pickTime(isStart: false),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            _ColorPicker(
-              selected: _color,
-              onChanged: (color) => setState(() => _color = color),
-            ),
-            if (_invalid) ...[
-              const SizedBox(height: 12),
-              Text(
-                'End time must be after start time and the block must not '
-                'overlap other blocks in this day type.',
-                style: TextStyle(color: scheme.error, fontSize: 12),
-              ),
-            ],
-          ],
-        ),
+      title: Text(initial == null ? 'New Time Block' : 'Edit Time Block'),
+      content: TimeBlockEditor(
+        initial: initial,
+        existing: existing,
+        onSaved: (block) => Navigator.pop(context, block),
+        onCancel: () => Navigator.pop(context),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(onPressed: _submit, child: const Text('Save')),
-      ],
-    );
-  }
-}
-
-class _TimePickerField extends StatelessWidget {
-  const _TimePickerField({
-    required this.label,
-    required this.minutes,
-    required this.onTap,
-  });
-
-  final String label;
-  final int minutes;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: InputDecorator(
-        decoration: InputDecoration(
-          labelText: label,
-          border: const OutlineInputBorder(),
-        ),
-        child: Text(formatMinutes(minutes)),
-      ),
-    );
-  }
-}
-
-class _ColorPicker extends StatelessWidget {
-  const _ColorPicker({required this.selected, required this.onChanged});
-
-  final Color selected;
-  final ValueChanged<Color> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        for (final color in AppColors.palette)
-          GestureDetector(
-            onTap: () => onChanged(color),
-            child: Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: color == selected
-                      ? Theme.of(context).colorScheme.primary
-                      : Colors.transparent,
-                  width: 3,
-                ),
-              ),
-            ),
-          ),
-      ],
     );
   }
 }

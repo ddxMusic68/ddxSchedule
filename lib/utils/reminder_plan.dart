@@ -45,8 +45,8 @@ List<ReminderSpec> planReminders({
           id: stableId(weekday, block.id),
           title: block.name,
           body: '${dayType.name} · '
-              '${formatMinutes(block.startMinutes)}-'
-              '${formatMinutes(block.endMinutes)}',
+              '${formatTime(block.startMinutes)}-'
+              '${formatTime(block.endMinutes)}',
           when: nextOccurrence(weekday, block.startMinutes, now),
         ),
       );

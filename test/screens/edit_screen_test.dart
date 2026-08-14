@@ -40,7 +40,7 @@ void main() {
   });
 
   testWidgets('adds a time block to an existing day type', (tester) async {
-    const dayType = DayType(id: 'd1', name: 'Workday', color: Colors.blue);
+    const dayType = DayType(id: 'd1', name: 'Workday');
     final provider = buildProvider(
       const ScheduleData(dayTypes: [dayType], weekMapping: {}),
     );
@@ -68,14 +68,12 @@ void main() {
     const dayType = DayType(
       id: 'd1',
       name: 'Workday',
-      color: Colors.blue,
       timeBlocks: [
         TimeBlock(
           id: 'b1',
           name: 'Existing',
           startMinutes: 480,
           endMinutes: 600,
-          color: Colors.green,
         ),
       ],
     );

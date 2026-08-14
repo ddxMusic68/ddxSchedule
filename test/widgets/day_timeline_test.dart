@@ -11,14 +11,12 @@ void main() {
         name: 'Morning',
         startMinutes: 0,
         endMinutes: 120,
-        color: Colors.blue,
       ),
       TimeBlock(
         id: 'b2',
         name: 'Evening',
         startMinutes: 1080,
         endMinutes: 1200,
-        color: Colors.green,
       ),
     ];
 
@@ -32,6 +30,30 @@ void main() {
     final morningTop = tester.getTopLeft(find.text('Morning')).dy;
     final eveningTop = tester.getTopLeft(find.text('Evening')).dy;
     expect(eveningTop, greaterThan(morningTop));
+  });
+
+  testWidgets('shows block times in AM/PM', (tester) async {
+    const blocks = [
+      TimeBlock(
+        id: 'b1',
+        name: 'Morning',
+        startMinutes: 0,
+        endMinutes: 120,
+      ),
+      TimeBlock(
+        id: 'b2',
+        name: 'Evening',
+        startMinutes: 1080,
+        endMinutes: 1200,
+      ),
+    ];
+
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: DayTimeline(blocks: blocks))),
+    );
+
+    expect(find.text('12:00 AM-2:00 AM'), findsOneWidget);
+    expect(find.text('6:00 PM-8:00 PM'), findsOneWidget);
   });
 
   testWidgets('shows AM/PM labels for every other hour', (tester) async {
@@ -80,7 +102,6 @@ void main() {
                   name: 'Short',
                   startMinutes: 0,
                   endMinutes: 15,
-                  color: Colors.blue,
                 ),
               ],
               now: null,
@@ -92,5 +113,35 @@ void main() {
 
     expect(find.text('Short'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('tapping a block reports it via onBlockTap', (tester) async {
+    const blocks = [
+      TimeBlock(
+        id: 'b1',
+        name: 'Standup',
+        startMinutes: 540,
+        endMinutes: 600,
+      ),
+    ];
+    TimeBlock? tapped;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            height: 480,
+            child: DayTimeline(
+              blocks: blocks,
+              now: null,
+              selectedBlockId: 'b1',
+              onBlockTap: (block) => tapped = block,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('time-block-b1')));
+    expect(tapped?.id, 'b1');
   });
 }

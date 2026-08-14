@@ -99,9 +99,12 @@ Tests live in the `test/` directory and run with `flutter test`.
 
 ## Todo
 - [X] make week menu vertical
-- [ ] make all times use PM and AM
+- [X] make all times use PM and AM
 - [ ] add multiline description
 - [ ] finish readme
 - [ ] make icon
+- [X] remove colors
+- [ ] make blocks expandable
+- [ ] add zoom to timeline
 
 ## Changelog

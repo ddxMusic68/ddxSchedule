@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/day_of_week.dart';
 import '../models/day_type_model.dart';
+import '../models/time_block_model.dart';
 import '../providers/schedule_provider.dart';
-import '../utils/constants.dart';
+import '../utils/time_format.dart';
 import '../widgets/day_timeline.dart';
 import 'settings_screen.dart';
 
@@ -21,6 +22,7 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   late DateTime _selectedDate;
+  String? _selectedBlockId;
 
   @override
   void initState() {
@@ -31,6 +33,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _changeDay(int days) {
     setState(() {
+      _selectedBlockId = null;
       _selectedDate =
           DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day + days);
     });
@@ -38,9 +41,19 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _goToToday() {
     setState(() {
+      _selectedBlockId = null;
       final now = DateTime.now();
       _selectedDate = DateTime(now.year, now.month, now.day);
     });
+  }
+
+  Future<void> _showBlockDetails(TimeBlock block) async {
+    setState(() => _selectedBlockId = block.id);
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _BlockInfoDialog(block: block),
+    );
+    if (mounted) setState(() => _selectedBlockId = null);
   }
 
   bool get _isToday {
@@ -53,6 +66,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final schedule = context.watch<ScheduleProvider>();
     final weekday = Weekday.fromDateTime(_selectedDate);
     final dayType = schedule.dayTypeForWeekday(weekday);
+    final blocks = dayType?.timeBlocks ?? const <TimeBlock>[];
 
     return Scaffold(
       appBar: AppBar(
@@ -91,8 +105,10 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           Expanded(
             child: DayTimeline(
-              blocks: dayType?.timeBlocks ?? const [],
+              blocks: blocks,
               now: _isToday ? DateTime.now() : null,
+              selectedBlockId: _selectedBlockId,
+              onBlockTap: _showBlockDetails,
             ),
           ),
         ],
@@ -156,12 +172,13 @@ class _DayTypeHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = onColor(dayType.color);
+    final scheme = Theme.of(context).colorScheme;
+    final foreground = scheme.onPrimaryContainer;
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: dayType.color,
+        color: scheme.primaryContainer,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -184,6 +201,47 @@ class _DayTypeHeader extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _BlockInfoDialog extends StatelessWidget {
+  const _BlockInfoDialog({required this.block});
+
+  final TimeBlock block;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return AlertDialog(
+      title: Text(block.name),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.timer_outlined, size: 16, color: scheme.onSurfaceVariant),
+              const SizedBox(width: 8),
+              Text(formatDuration(block.durationMinutes)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            block.description.isEmpty ? 'No description' : block.description,
+            style: Theme.of(context)
+                .textTheme
+                .bodyMedium
+                ?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('OK'),
+        ),
+      ],
     );
   }
 }

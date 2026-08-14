@@ -16,14 +16,12 @@ void main() {
   const work = DayType(
     id: 'work',
     name: 'Workday',
-    color: Colors.blue,
     timeBlocks: [
       TimeBlock(
         id: 'b1',
         name: 'Standup',
         startMinutes: 540,
         endMinutes: 570,
-        color: Colors.green,
       ),
     ],
   );
@@ -107,7 +105,6 @@ void main() {
         name: 'Lunch',
         startMinutes: 720,
         endMinutes: 780,
-        color: Colors.orange,
       ),
     );
     await tester.pump();

@@ -13,6 +13,8 @@ class DayTimeline extends StatefulWidget {
     this.hourHeight = 40,
     this.fitToHeight = true,
     this.now,
+    this.selectedBlockId,
+    this.onBlockTap,
   });
 
   final List<TimeBlock> blocks;
@@ -27,6 +29,12 @@ class DayTimeline extends StatefulWidget {
   final bool fitToHeight;
 
   final DateTime? now;
+
+  /// Id of the block to render highlighted, or null for none.
+  final String? selectedBlockId;
+
+  /// Called when a block is tapped. When null blocks are not tappable.
+  final ValueChanged<TimeBlock>? onBlockTap;
 
   @override
   State<DayTimeline> createState() => _DayTimelineState();
@@ -75,6 +83,8 @@ class _DayTimelineState extends State<DayTimeline> {
             hourHeight: hourHeight,
             now: widget.now,
             labelMode: _LabelMode.everyTwoHours,
+            selectedBlockId: widget.selectedBlockId,
+            onBlockTap: widget.onBlockTap,
           );
         },
       );
@@ -91,6 +101,8 @@ class _DayTimelineState extends State<DayTimeline> {
             hourHeight: widget.hourHeight,
             now: widget.now,
             labelMode: _LabelMode.everyHour,
+            selectedBlockId: widget.selectedBlockId,
+            onBlockTap: widget.onBlockTap,
           ),
         ),
       ),
@@ -110,12 +122,16 @@ class _TimelineBody extends StatelessWidget {
     required this.hourHeight,
     required this.now,
     required this.labelMode,
+    this.selectedBlockId,
+    this.onBlockTap,
   });
 
   final List<TimeBlock> blocks;
   final double hourHeight;
   final DateTime? now;
   final _LabelMode labelMode;
+  final String? selectedBlockId;
+  final ValueChanged<TimeBlock>? onBlockTap;
 
   double _nowY(DateTime now) {
     final minutes = now.hour * 60 + now.minute;
@@ -149,10 +165,8 @@ class _TimelineBody extends StatelessWidget {
                 left: 0,
                 top: hour * hourHeight - _labelHeight / 2,
                 width: _labelWidth,
-                child: Text(
-                  labelMode == _LabelMode.everyHour
-                      ? formatMinutes(hour * 60)
-                      : formatAmPm(hour * 60),
+              child: Text(
+                formatAmPm(hour * 60),
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: scheme.onSurfaceVariant,
@@ -191,7 +205,11 @@ class _TimelineBody extends StatelessWidget {
               right: 8,
               top: block.startMinutes / 60 * hourHeight + 2,
               height: math.max(block.durationMinutes / 60 * hourHeight - 4, 4),
-              child: _TimeBlockBar(block: block),
+              child: _TimeBlockBar(
+                block: block,
+                selected: selectedBlockId == block.id,
+                onTap: onBlockTap == null ? null : () => onBlockTap!(block),
+              ),
             ),
         ],
       ),
@@ -200,59 +218,73 @@ class _TimelineBody extends StatelessWidget {
 }
 
 class _TimeBlockBar extends StatelessWidget {
-  const _TimeBlockBar({required this.block});
+  const _TimeBlockBar({
+    required this.block,
+    this.selected = false,
+    this.onTap,
+  });
 
   final TimeBlock block;
+  final bool selected;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final foreground = onColor(block.color);
-    return Container(
-      width: double.infinity,
-      clipBehavior: Clip.hardEdge,
-      decoration: BoxDecoration(
-        color: block.color,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: foreground.withValues(alpha: 0.35)),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final showTime = constraints.maxHeight >= 34;
-          final showName = constraints.maxHeight >= 20;
-          if (!showName) return const SizedBox.shrink();
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  block.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: foreground,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    height: 1.2,
-                  ),
-                ),
-                if (showTime)
+    final scheme = Theme.of(context).colorScheme;
+    final foreground = scheme.onSecondaryContainer;
+    return GestureDetector(
+      key: ValueKey('time-block-${block.id}'),
+      onTap: onTap,
+      child: Container(
+        width: double.infinity,
+        clipBehavior: Clip.hardEdge,
+        decoration: BoxDecoration(
+          color: scheme.secondaryContainer,
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(
+            color: selected ? scheme.primary : foreground.withValues(alpha: 0.2),
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final showTime = constraints.maxHeight >= 34;
+            final showName = constraints.maxHeight >= 20;
+            if (!showName) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    '${formatMinutes(block.startMinutes)}-'
-                    '${formatMinutes(block.endMinutes)}',
+                    block.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: foreground.withValues(alpha: 0.8),
-                      fontSize: 9,
+                      color: foreground,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
                       height: 1.2,
                     ),
                   ),
-              ],
-            ),
-          );
-        },
+                  if (showTime)
+                    Text(
+                      '${formatTime(block.startMinutes)}-'
+                      '${formatTime(block.endMinutes)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: foreground.withValues(alpha: 0.8),
+                        fontSize: 9,
+                        height: 1.2,
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -260,22 +292,20 @@ class _TimeBlockBar extends StatelessWidget {
 
 @Preview(name: 'DayTimeline', size: Size(320, 480))
 Widget dayTimelinePreview() => const DayTimeline(
-  fitToHeight: false,
-  now: null,
-  blocks: [
-    TimeBlock(
-      id: 'preview_1',
-      name: 'Work',
-      startMinutes: 540,
-      endMinutes: 1020,
-      color: Color(0xFF00CC66),
-    ),
-    TimeBlock(
-      id: 'preview_2',
-      name: 'Gym',
-      startMinutes: 1080,
-      endMinutes: 1200,
-      color: Color(0xFF4C6FFF),
-    ),
-  ],
-);
+      fitToHeight: false,
+      now: null,
+      blocks: [
+        TimeBlock(
+          id: 'preview_1',
+          name: 'Work',
+          startMinutes: 540,
+          endMinutes: 1020,
+        ),
+        TimeBlock(
+          id: 'preview_2',
+          name: 'Gym',
+          startMinutes: 1080,
+          endMinutes: 1200,
+        ),
+      ],
+    );

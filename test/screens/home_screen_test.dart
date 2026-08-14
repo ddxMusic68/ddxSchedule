@@ -25,14 +25,12 @@ void main() {
     const dayType = DayType(
       id: 'd1',
       name: 'Workday',
-      color: Colors.blue,
       timeBlocks: [
         TimeBlock(
           id: 'b1',
           name: 'Standup',
           startMinutes: 540,
           endMinutes: 570,
-          color: Colors.green,
         ),
       ],
     );
@@ -48,14 +46,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Workday'), findsOneWidget);
-    expect(
-      find.byWidgetPredicate(
-        (w) => w is Container &&
-            w.decoration is BoxDecoration &&
-            (w.decoration as BoxDecoration).color == Colors.green,
-      ),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('time-block-b1')), findsOneWidget);
   });
 
   testWidgets('shows a hint when no day type is assigned', (tester) async {
@@ -68,8 +59,50 @@ void main() {
     expect(find.textContaining('No day type assigned'), findsOneWidget);
   });
 
+  testWidgets('tapping a time block opens a dialog with its details',
+      (tester) async {
+    const dayType = DayType(
+      id: 'd1',
+      name: 'Workday',
+      timeBlocks: [
+        TimeBlock(
+          id: 'b1',
+          name: 'Standup',
+          description: 'Team sync',
+          startMinutes: 540,
+          endMinutes: 570,
+        ),
+      ],
+    );
+    final provider = buildProvider(ScheduleData(
+      dayTypes: const [dayType],
+      weekMapping: {
+        Weekday.fromDateTime(DateTime.now()): 'd1',
+      },
+    ));
+    await provider.load();
+
+    await tester.pumpWidget(wrap(provider));
+    await tester.pump();
+
+    expect(find.text('Team sync'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('time-block-b1')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Standup'), findsOneWidget);
+    expect(find.text('30 min'), findsOneWidget);
+    expect(find.text('Team sync'), findsOneWidget);
+
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Team sync'), findsNothing);
+    expect(find.text('30 min'), findsNothing);
+  });
+
   testWidgets('shows a hint when the day type has no time blocks', (tester) async {
-    const dayType = DayType(id: 'd1', name: 'Workday', color: Colors.blue);
+    const dayType = DayType(id: 'd1', name: 'Workday');
     final provider = buildProvider(ScheduleData(
       dayTypes: const [dayType],
       weekMapping: {

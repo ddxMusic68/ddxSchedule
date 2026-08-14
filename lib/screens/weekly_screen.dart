@@ -53,7 +53,6 @@ class WeeklyScreen extends StatelessWidget {
                       for (final dayType in schedule.dayTypes)
                         _DayTypeOption(
                           label: dayType.name,
-                          color: dayType.color,
                           selected: currentId == dayType.id,
                           onTap: () {
                             Navigator.pop(sheetContext);
@@ -104,13 +103,11 @@ class _DayTypeOption extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
-    this.color,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
-  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -119,19 +116,7 @@ class _DayTypeOption extends StatelessWidget {
       leading: Icon(
         selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
       ),
-      title: Row(
-        children: [
-          if (color != null) ...[
-            Container(
-              width: 16,
-              height: 16,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 12),
-          ],
-          Expanded(child: Text(label)),
-        ],
-      ),
+      title: Text(label),
     );
   }
 }

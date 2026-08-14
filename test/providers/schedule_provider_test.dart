@@ -5,7 +5,6 @@ import 'package:ddx_schedule/models/day_type_model.dart';
 import 'package:ddx_schedule/models/time_block_model.dart';
 import 'package:ddx_schedule/providers/schedule_provider.dart';
 import 'package:ddx_schedule/services/database_service.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -30,7 +29,7 @@ void main() {
   test('adds and persists a day type', () async {
     final provider = buildProvider();
     await provider.load();
-    const dayType = DayType(id: 'd1', name: 'Workday', color: Colors.blue);
+    const dayType = DayType(id: 'd1', name: 'Workday');
     await provider.addDayType(dayType);
     expect(provider.dayTypes, hasLength(1));
 
@@ -43,7 +42,7 @@ void main() {
   test('assigns day types to weekdays and persists the mapping', () async {
     final provider = buildProvider();
     await provider.load();
-    const dayType = DayType(id: 'd1', name: 'Workday', color: Colors.blue);
+    const dayType = DayType(id: 'd1', name: 'Workday');
     await provider.addDayType(dayType);
     await provider.assignDayType(Weekday.monday, dayType.id);
     expect(provider.dayTypeForWeekday(Weekday.monday)?.id, 'd1');
@@ -57,14 +56,13 @@ void main() {
   test('adds and persists a time block to a day type', () async {
     final provider = buildProvider();
     await provider.load();
-    const dayType = DayType(id: 'd1', name: 'Workday', color: Colors.blue);
+    const dayType = DayType(id: 'd1', name: 'Workday');
     await provider.addDayType(dayType);
     const block = TimeBlock(
       id: 'b1',
       name: 'Work',
       startMinutes: 540,
       endMinutes: 1020,
-      color: Colors.green,
     );
     await provider.addTimeBlock('d1', block);
     expect(provider.getDayTypeById('d1')!.timeBlocks, hasLength(1));
@@ -77,14 +75,13 @@ void main() {
   test('updates and deletes time blocks', () async {
     final provider = buildProvider();
     await provider.load();
-    const dayType = DayType(id: 'd1', name: 'Workday', color: Colors.blue);
+    const dayType = DayType(id: 'd1', name: 'Workday');
     await provider.addDayType(dayType);
     const block = TimeBlock(
       id: 'b1',
       name: 'Work',
       startMinutes: 540,
       endMinutes: 1020,
-      color: Colors.green,
     );
     await provider.addTimeBlock('d1', block);
 
@@ -102,7 +99,7 @@ void main() {
   test('deleting a day type clears week assignments', () async {
     final provider = buildProvider();
     await provider.load();
-    const dayType = DayType(id: 'd1', name: 'Workday', color: Colors.blue);
+    const dayType = DayType(id: 'd1', name: 'Workday');
     await provider.addDayType(dayType);
     await provider.assignDayType(Weekday.friday, dayType.id);
     await provider.deleteDayType('d1');

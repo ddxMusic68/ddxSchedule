@@ -33,7 +33,7 @@ void main() {
   });
 
   testWidgets('assigns a day type to a day from the picker', (tester) async {
-    const dayType = DayType(id: 'd1', name: 'Restday', color: Colors.purple);
+    const dayType = DayType(id: 'd1', name: 'Restday');
     final provider = buildProvider(
       const ScheduleData(dayTypes: [dayType], weekMapping: {}),
     );
@@ -53,7 +53,7 @@ void main() {
   });
 
   testWidgets('clears an assignment by choosing None', (tester) async {
-    const dayType = DayType(id: 'd1', name: 'Restday', color: Colors.purple);
+    const dayType = DayType(id: 'd1', name: 'Restday');
     final provider = buildProvider(
       const ScheduleData(
         dayTypes: [dayType],

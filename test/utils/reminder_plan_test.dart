@@ -2,21 +2,18 @@ import 'package:ddx_schedule/models/day_of_week.dart';
 import 'package:ddx_schedule/models/day_type_model.dart';
 import 'package:ddx_schedule/models/time_block_model.dart';
 import 'package:ddx_schedule/utils/reminder_plan.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   const work = DayType(
     id: 'work',
     name: 'Workday',
-    color: Colors.blue,
     timeBlocks: [
       TimeBlock(
         id: 'b1',
         name: 'Standup',
         startMinutes: 540,
         endMinutes: 570,
-        color: Colors.green,
       ),
     ],
   );
@@ -53,6 +50,7 @@ void main() {
     expect(specs, hasLength(2));
     expect(specs[0].title, 'Standup');
     expect(specs[0].body, contains('Workday'));
+    expect(specs[0].body, contains('9:00 AM'));
     expect(specs[0].when.weekday, Weekday.monday.index + 1);
     expect(specs[1].when.weekday, Weekday.friday.index + 1);
   });

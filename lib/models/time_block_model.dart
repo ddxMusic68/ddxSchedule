@@ -1,12 +1,9 @@
-import 'package:flutter/material.dart';
-
 class TimeBlock {
   const TimeBlock({
     required this.id,
     required this.name,
     required this.startMinutes,
     required this.endMinutes,
-    required this.color,
     this.description = '',
   })  : assert(startMinutes >= 0 && startMinutes < 1440),
         assert(endMinutes > startMinutes && endMinutes <= 1440);
@@ -16,7 +13,6 @@ class TimeBlock {
   final String description;
   final int startMinutes;
   final int endMinutes;
-  final Color color;
 
   int get durationMinutes => endMinutes - startMinutes;
 
@@ -26,7 +22,6 @@ class TimeBlock {
     String? description,
     int? startMinutes,
     int? endMinutes,
-    Color? color,
   }) {
     return TimeBlock(
       id: id ?? this.id,
@@ -34,7 +29,6 @@ class TimeBlock {
       description: description ?? this.description,
       startMinutes: startMinutes ?? this.startMinutes,
       endMinutes: endMinutes ?? this.endMinutes,
-      color: color ?? this.color,
     );
   }
 
@@ -49,7 +43,6 @@ class TimeBlock {
       description: json['description'] as String? ?? '',
       startMinutes: json['startMinutes'] as int,
       endMinutes: json['endMinutes'] as int,
-      color: Color(json['color'] as int),
     );
   }
 
@@ -60,7 +53,6 @@ class TimeBlock {
       'description': description,
       'startMinutes': startMinutes,
       'endMinutes': endMinutes,
-      'color': color.toARGB32(),
     };
   }
 }
