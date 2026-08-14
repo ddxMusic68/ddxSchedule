@@ -48,7 +48,14 @@ void main() {
     await tester.pump();
 
     expect(find.text('Workday'), findsOneWidget);
-    expect(find.text('Standup'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Container &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).color == Colors.green,
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('shows a hint when no day type is assigned', (tester) async {

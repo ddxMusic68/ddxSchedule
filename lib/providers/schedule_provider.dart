@@ -13,6 +13,11 @@ class ScheduleProvider extends ChangeNotifier {
 
   List<DayType> _dayTypes = [];
   Map<Weekday, String?> _weekMapping = {};
+  int _revision = 0;
+
+  /// Incremented on every loaded or persisted change so dependents can detect
+  /// schedule mutations without comparing list identities.
+  int get revision => _revision;
 
   List<DayType> get dayTypes => List.unmodifiable(_dayTypes);
   Map<Weekday, String?> get weekMapping => Map.unmodifiable(_weekMapping);
@@ -33,6 +38,7 @@ class ScheduleProvider extends ChangeNotifier {
     final data = await _store.load();
     _dayTypes = data.dayTypes;
     _weekMapping = data.weekMapping;
+    _revision++;
     notifyListeners();
   }
 
@@ -106,6 +112,7 @@ class ScheduleProvider extends ChangeNotifier {
       dayTypes: _dayTypes,
       weekMapping: _weekMapping,
     );
+    _revision++;
     notifyListeners();
   }
 }

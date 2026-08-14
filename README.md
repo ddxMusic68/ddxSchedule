@@ -4,10 +4,11 @@ A scheduling app where you can block off times of your day using reusable day ty
 
 ## Features
 
-- Home screen with a scrollable 24-hour timeline that places time blocks at their time of day.
+- Home screen with a full-day 24-hour timeline (no scrolling) that places time blocks at their time of day.
 - Weekly screen to assign a day type (e.g. workday, restday) to each day of the week.
 - Edit screen to create day types and add non-overlapping time blocks to them.
 - Local JSON persistence (survives restarts). Dropbox sync is planned but not implemented.
+- Android block-start reminders: weekly notifications at the start of each scheduled time block (Settings → Reminders).
 
 ## Dropbox Sync Setup
 
@@ -34,7 +35,7 @@ lib/
 │   └── time_block_model.dart # TimeBlock (start/end minutes, color)
 ├── providers/
 │   ├── schedule_provider.dart# Day types + week mapping state, JSON persistence
-│   └── settings_provider.dart# Theme preference
+│   └── settings_provider.dart# Theme preference + reminders toggle
 ├── screens/
 │   ├── edit_screen.dart      # Create/edit day types and time blocks
 │   ├── home_screen.dart      # Day timeline view
@@ -43,13 +44,17 @@ lib/
 │   └── wip_screen.dart
 ├── services/
 │   ├── database_service.dart # File-backed ScheduleStore (schedule.json)
-│   └── schedule_store.dart   # ScheduleStore interface + ScheduleData
+│   ├── reminder_service.dart # ReminderScheduler + local notifications impl
+│   ├── schedule_store.dart   # ScheduleStore interface + ScheduleData
+│   └── settings_store.dart   # SettingsStore interface + file impl
 ├── utils/
 │   ├── constants.dart
 │   ├── ids.dart
+│   ├── reminder_plan.dart    # Pure reminder planning (next occurrence, ids)
 │   └── time_format.dart
 └── widgets/
-    ├── day_timeline.dart     # 24h scrollable timeline
+    ├── day_timeline.dart     # Full-day auto-fit timeline
+    ├── reminders_sync.dart   # Keeps scheduled reminders in sync
     └── week_menu.dart        # 7-day selector
 ```
 
@@ -60,6 +65,9 @@ lib/
 | provider | State management (settings + schedule) |
 | path_provider | Locate documents directory for JSON storage |
 | package_info_plus | Version info on the settings screen |
+| flutter_local_notifications | Android scheduled reminders |
+| timezone | Timezone-aware scheduling for reminders |
+| flutter_timezone | Device timezone for reminders |
 
 ## Development
 
@@ -90,5 +98,10 @@ Tests live in the `test/` directory and run with `flutter test`.
 4. Open a pull request with a description of your changes.
 
 ## Todo
+- [X] make week menu vertical
+- [ ] make all times use PM and AM
+- [ ] add multiline description
+- [ ] finish readme
+- [ ] make icon
 
 ## Changelog

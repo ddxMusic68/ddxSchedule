@@ -34,15 +34,63 @@ void main() {
     expect(eveningTop, greaterThan(morningTop));
   });
 
-  testWidgets('shows hour labels for the full day', (tester) async {
+  testWidgets('shows AM/PM labels for every other hour', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(body: DayTimeline(blocks: [], now: null)),
       ),
     );
 
-    expect(find.text('00:00'), findsOneWidget);
-    expect(find.text('12:00'), findsOneWidget);
-    expect(find.text('23:00'), findsOneWidget);
+    expect(find.text('12am'), findsNWidgets(2));
+    expect(find.text('2am'), findsOneWidget);
+    expect(find.text('12pm'), findsOneWidget);
+    expect(find.text('10pm'), findsOneWidget);
+    expect(find.text('00:00'), findsNothing);
+  });
+
+  testWidgets('fits the full day without overflow at phone height',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            height: 480,
+            child: const DayTimeline(blocks: [], now: null),
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('12am'), findsNWidgets(2));
+    expect(find.text('12pm'), findsOneWidget);
+    expect(find.text('10pm'), findsOneWidget);
+  });
+
+  testWidgets('renders tiny blocks without text', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            height: 480,
+            child: const DayTimeline(
+              blocks: [
+                TimeBlock(
+                  id: 'tiny',
+                  name: 'Short',
+                  startMinutes: 0,
+                  endMinutes: 15,
+                  color: Colors.blue,
+                ),
+              ],
+              now: null,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Short'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }

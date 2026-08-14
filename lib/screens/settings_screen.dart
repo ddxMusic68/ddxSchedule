@@ -42,6 +42,15 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
               const Divider(),
+              const _SectionHeader(title: 'Reminders'),
+              SwitchListTile(
+                secondary: const Icon(Icons.notifications_active_outlined),
+                title: const Text('Block start reminders'),
+                subtitle: const Text('Notify at the start of each time block'),
+                value: settings.remindersEnabled,
+                onChanged: settings.setRemindersEnabled,
+              ),
+              const Divider(),
               const _SectionHeader(title: 'Sync'),
               _WipTile(
                 icon: Icons.cloud,

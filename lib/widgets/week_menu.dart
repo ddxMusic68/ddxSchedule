@@ -16,15 +16,13 @@ class WeekMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Column(
       children: [
         for (final day in Weekday.values)
-          Expanded(
-            child: _DayTile(
-              day: day,
-              dayType: assignments[day],
-              onTap: () => onDayTap(day),
-            ),
+          _DayTile(
+            day: day,
+            dayType: assignments[day],
+            onTap: () => onDayTap(day),
           ),
       ],
     );
@@ -56,30 +54,32 @@ class _DayTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
               children: [
                 Text(
                   day.shortLabel,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 13,
                     fontWeight: FontWeight.bold,
                     color: foreground.withValues(alpha: 0.8),
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(width: 12),
                 Icon(
                   dayType == null ? Icons.block : Icons.check_circle,
-                  size: 16,
+                  size: 18,
                   color: foreground,
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  dayType?.name ?? '--',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 10, color: foreground),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    dayType?.name ?? '--',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: TextStyle(fontSize: 13, color: foreground),
+                  ),
                 ),
               ],
             ),
@@ -90,7 +90,7 @@ class _DayTile extends StatelessWidget {
   }
 }
 
-@Preview(name: 'WeekMenu', size: Size(360, 120))
+@Preview(name: 'WeekMenu', size: Size(360, 420))
 Widget weekMenuPreview() {
   const workday = DayType(
     id: 'preview_work',

@@ -5,10 +5,14 @@ import 'providers/settings_provider.dart';
 import 'screens/edit_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/weekly_screen.dart';
+import 'services/reminder_service.dart';
 import 'utils/constants.dart';
+import 'widgets/reminders_sync.dart';
 
 class MainApp extends StatelessWidget {
-  const MainApp({super.key});
+  const MainApp({super.key, this.reminderScheduler});
+
+  final ReminderScheduler? reminderScheduler;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +37,10 @@ class MainApp extends StatelessWidget {
             },
             theme: _buildLightTheme(),
             darkTheme: _buildDarkTheme(),
-            home: const AppShell(),
+            home: RemindersSync(
+              scheduler: reminderScheduler ?? LocalReminderScheduler(),
+              child: const AppShell(),
+            ),
           );
         },
       ),
