@@ -8,6 +8,7 @@ import '../providers/schedule_provider.dart';
 import '../providers/settings_provider.dart';
 import '../utils/constants.dart';
 import '../widgets/error_dialog.dart';
+import 'about_screen.dart';
 import 'wip_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -82,10 +83,16 @@ class SettingsScreen extends StatelessWidget {
               ),
               const Divider(),
               const _SectionHeader(title: 'Info'),
-              _WipTile(
-                icon: Icons.info_outline,
-                title: 'Learn more about this app',
-                feature: 'About',
+              ListTile(
+                leading: const Icon(Icons.info_outline),
+                title: const Text('Learn more about this app'),
+                trailing: const Icon(Icons.chevron_right, size: 18),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const AboutScreen()),
+                  );
+                },
               ),
               const Divider(),
               const _VersionTile(),

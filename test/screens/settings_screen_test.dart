@@ -55,4 +55,30 @@ void main() {
     expect(find.text('Local data cleared'), findsOneWidget);
     expect(settings.themeMode, AppThemeMode.system);
   });
+
+  testWidgets('Learn more about this app opens the About screen',
+      (tester) async {
+    final schedule = ScheduleProvider(store: FakeScheduleStore());
+    await schedule.load();
+    final settings = SettingsProvider(store: FakeSettingsStore());
+
+    await tester.pumpWidget(wrap(schedule: schedule, settings: settings));
+
+    await tester.scrollUntilVisible(
+      find.text('Learn more about this app'),
+      200,
+      scrollable: find.byType(Scrollable),
+    );
+    await tester.ensureVisible(find.text('Learn more about this app'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Learn more about this app'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('About'), findsOneWidget);
+    expect(find.textContaining('my name is Jackson'), findsOneWidget);
+    expect(
+      find.text('https://ddxmusic68.github.io/ddxwebsite/'),
+      findsOneWidget,
+    );
+  });
 }

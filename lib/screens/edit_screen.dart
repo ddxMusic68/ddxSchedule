@@ -6,6 +6,7 @@ import '../providers/schedule_provider.dart';
 import '../utils/ids.dart';
 import '../utils/time_format.dart';
 import '../widgets/time_block_editor.dart';
+import 'settings_screen.dart';
 
 class EditScreen extends StatelessWidget {
   const EditScreen({super.key});
@@ -17,6 +18,18 @@ class EditScreen extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Edit'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.settings),
+              tooltip: 'Settings',
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                );
+              },
+            ),
+          ],
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Day Types'),

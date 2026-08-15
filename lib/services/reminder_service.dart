@@ -47,6 +47,12 @@ class LocalReminderScheduler implements ReminderScheduler {
 
     const settings = InitializationSettings(
       android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      windows: WindowsInitializationSettings(
+        appName: 'ddx_schedule',
+        appUserModelId: 'com.ddxschedule.ddx_schedule',
+        guid: '4f2b1c8e-7d3a-4f6b-9c0e-2a8b1d4e5f6a',
+      ),
+      linux: LinuxInitializationSettings(defaultActionName: 'Open'),
     );
     await _plugin.initialize(settings: settings);
     _initialized = true;
@@ -85,36 +91,52 @@ class LocalReminderScheduler implements ReminderScheduler {
     );
     await _plugin.cancelAll();
 
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
-      return;
-    }
-
-    final android = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
-    final canScheduleExact =
-        await android?.canScheduleExactNotifications() ?? false;
-    final scheduleMode = canScheduleExact
-        ? AndroidScheduleMode.exactAllowWhileIdle
-        : AndroidScheduleMode.inexactAllowWhileIdle;
-
-    for (final spec in specs) {
-      await _plugin.zonedSchedule(
-        id: spec.id,
-        title: spec.title,
-        body: spec.body,
-        scheduledDate: tz.TZDateTime.from(spec.when, tz.local),
-        notificationDetails: const NotificationDetails(
-          android: AndroidNotificationDetails(
-            _channelId,
-            _channelName,
-            channelDescription: _channelDescription,
-            importance: Importance.defaultImportance,
-            priority: Priority.defaultPriority,
-          ),
-        ),
-        androidScheduleMode: scheduleMode,
-        matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
-      );
+    if (kIsWeb) return;
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.android:
+        final android = _plugin.resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>();
+        final canScheduleExact =
+            await android?.canScheduleExactNotifications() ?? false;
+        final scheduleMode = canScheduleExact
+            ? AndroidScheduleMode.exactAllowWhileIdle
+            : AndroidScheduleMode.inexactAllowWhileIdle;
+        for (final spec in specs) {
+          await _plugin.zonedSchedule(
+            id: spec.id,
+            title: spec.title,
+            body: spec.body,
+            scheduledDate: tz.TZDateTime.from(spec.when, tz.local),
+            notificationDetails: const NotificationDetails(
+              android: AndroidNotificationDetails(
+                _channelId,
+                _channelName,
+                channelDescription: _channelDescription,
+                importance: Importance.defaultImportance,
+                priority: Priority.defaultPriority,
+              ),
+            ),
+            androidScheduleMode: scheduleMode,
+            matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+          );
+        }
+      case TargetPlatform.windows:
+        for (final spec in specs) {
+          await _plugin.zonedSchedule(
+            id: spec.id,
+            title: spec.title,
+            body: spec.body,
+            scheduledDate: tz.TZDateTime.from(spec.when, tz.local),
+            notificationDetails: const NotificationDetails(
+              windows: WindowsNotificationDetails(
+                scenario: WindowsNotificationScenario.reminder,
+              ),
+            ),
+            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          );
+        }
+      default:
+        break;
     }
   }
 }

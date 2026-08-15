@@ -1,12 +1,14 @@
 import 'package:ddx_schedule/models/day_type_model.dart';
 import 'package:ddx_schedule/models/time_block_model.dart';
 import 'package:ddx_schedule/providers/schedule_provider.dart';
+import 'package:ddx_schedule/providers/settings_provider.dart';
 import 'package:ddx_schedule/screens/edit_screen.dart';
 import 'package:ddx_schedule/services/schedule_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import '../helpers/fake_schedule_store.dart';
+import '../helpers/fake_settings_store.dart';
 
 void main() {
   ScheduleProvider buildProvider([ScheduleData? data]) {
@@ -154,5 +156,28 @@ void main() {
 
     expect(find.textContaining('must not overlap'), findsOneWidget);
     expect(provider.getDayTypeById('d1')!.timeBlocks, hasLength(1));
+  });
+
+  testWidgets('settings icon opens the settings screen', (tester) async {
+    final provider = buildProvider();
+    await provider.load();
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<ScheduleProvider>.value(value: provider),
+          ChangeNotifierProvider<SettingsProvider>.value(
+            value: SettingsProvider(store: FakeSettingsStore()),
+          ),
+        ],
+        child: const MaterialApp(home: EditScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.settings));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Settings'), findsOneWidget);
   });
 }

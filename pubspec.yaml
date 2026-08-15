@@ -1,7 +1,7 @@
 name: ddx_schedule
 description: "A new Flutter project."
 publish_to: 'none'
-version: 0.1.0+1
+version: 1.0.0
 
 environment:
   sdk: ^3.11.5
@@ -16,11 +16,21 @@ dependencies:
   timezone: ^0.11.1
   flutter_timezone: ^5.1.0
   file_selector: ^1.1.0
+  url_launcher: ^6.3.1
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.13.1
 
 flutter:
   uses-material-design: true
+
+flutter_launcher_icons: 
+  android: true
+  ios: true
+  image_path: "assets/ddxSchedule_icon.png"
+  windows:
+    generate: true
+    image_path: "assets/ddxSchedule_icon.png"

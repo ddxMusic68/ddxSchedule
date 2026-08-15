@@ -4,6 +4,7 @@ import '../models/day_of_week.dart';
 import '../models/day_type_model.dart';
 import '../providers/schedule_provider.dart';
 import '../widgets/week_menu.dart';
+import 'settings_screen.dart';
 
 class WeeklyScreen extends StatelessWidget {
   const WeeklyScreen({super.key});
@@ -77,7 +78,21 @@ class WeeklyScreen extends StatelessWidget {
     };
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Week')),
+      appBar: AppBar(
+        title: const Text('Week'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.settings),
+            tooltip: 'Settings',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SettingsScreen()),
+              );
+            },
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
