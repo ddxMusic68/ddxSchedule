@@ -5,6 +5,7 @@ import '../models/time_block_model.dart';
 import '../providers/schedule_provider.dart';
 import '../utils/time_format.dart';
 import '../widgets/day_timeline.dart';
+import '../widgets/time_block_editor.dart';
 import 'settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -49,11 +50,39 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _showBlockDetails(TimeBlock block) async {
+    final schedule = context.read<ScheduleProvider>();
+    final weekday = Weekday.fromDateTime(_selectedDate);
+    final dayType = schedule.dayTypeForWeekday(weekday);
+    if (dayType == null) return;
     setState(() => _selectedBlockId = block.id);
-    await showDialog<void>(
+    final edited = await showDialog<TimeBlock>(
       context: context,
-      builder: (_) => _BlockInfoDialog(block: block),
+      builder: (_) => _BlockInfoDialog(
+        block: block,
+        onEdit: () async {
+          Navigator.pop(context);
+          final result = await showDialog<TimeBlock>(
+            context: context,
+            builder: (_) => TimeBlockEditDialog(
+              initial: block,
+              existing: dayType.timeBlocks,
+            ),
+          );
+          if (result != null && mounted) {
+            await context.read<ScheduleProvider>().updateTimeBlock(
+              dayType.id,
+              result,
+            );
+          }
+        },
+      ),
     );
+    if (edited != null && mounted) {
+      await context.read<ScheduleProvider>().updateTimeBlock(
+        dayType.id,
+        edited,
+      );
+    }
     if (mounted) setState(() => _selectedBlockId = null);
   }
 
@@ -224,9 +253,10 @@ class _SummaryHeader extends StatelessWidget {
 }
 
 class _BlockInfoDialog extends StatelessWidget {
-  const _BlockInfoDialog({required this.block});
+  const _BlockInfoDialog({required this.block, this.onEdit});
 
   final TimeBlock block;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -255,6 +285,11 @@ class _BlockInfoDialog extends StatelessWidget {
         ],
       ),
       actions: [
+        if (onEdit != null)
+          TextButton(
+            onPressed: onEdit,
+            child: const Text('Edit'),
+          ),
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('OK'),

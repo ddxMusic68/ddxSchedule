@@ -103,7 +103,7 @@ Tests live in the `test/` directory and run with `flutter test`.
 
 ## Todo
 - [ ] make errors red and come up from the bottom of the screen
-- [ ] make time blocks editable from home menu
+- [X] make time blocks editable from home menu
 - [ ] make colors alternate on home menu instead of order they were created
 - [ ] a stats menu where you can see the hours per thing per week
 - [ ] make it so you can add sleep routine and it will crop that off

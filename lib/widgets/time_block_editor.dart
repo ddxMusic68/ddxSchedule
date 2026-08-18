@@ -160,6 +160,31 @@ class _TimeBlockEditorState extends State<TimeBlockEditor> {
   }
 }
 
+class TimeBlockEditDialog extends StatelessWidget {
+  const TimeBlockEditDialog({
+    super.key,
+    required this.initial,
+    required this.existing,
+  });
+
+  final TimeBlock initial;
+  final List<TimeBlock> existing;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      scrollable: true,
+      title: const Text('Edit Time Block'),
+      content: TimeBlockEditor(
+        initial: initial,
+        existing: existing,
+        onSaved: (block) => Navigator.pop(context, block),
+        onCancel: () => Navigator.pop(context),
+      ),
+    );
+  }
+}
+
 class _TimePickerField extends StatelessWidget {
   const _TimePickerField({
     required this.label,
