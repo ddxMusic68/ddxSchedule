@@ -102,11 +102,18 @@ Tests live in the `test/` directory and run with `flutter test`.
 4. Open a pull request with a description of your changes.
 
 ## Todo
-- [ ] make zoom work with scroll wheel
 - [ ] make errors red and come up from the bottom of the screen
-- [ ] make about section
+- [ ] make time blocks editable from home menu
+- [ ] make colors alternate on home menu instead of order they were created
+- [ ] a stats menu where you can see the hours per thing per week
+- [ ] make it so you can add sleep routine and it will crop that off
+- [ ] get rid of top task and highlight which task is currently selected
 
 ## Changelog
+### Version 1.1.0
+- [X] make about section
+
+
 ### Version 1.0.0
 - [X] shrink top and bottom nav bars
 - [X] alternate colors
