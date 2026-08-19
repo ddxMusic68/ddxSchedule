@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/time_block_model.dart';
 import '../utils/ids.dart';
 import '../utils/time_format.dart';
+import 'time_picker_field.dart';
 
 class TimeBlockEditor extends StatefulWidget {
   const TimeBlockEditor({
@@ -12,6 +13,8 @@ class TimeBlockEditor extends StatefulWidget {
     this.onCancel,
     this.saveLabel = 'Save',
     this.cancelLabel = 'Cancel',
+    this.sleepStartMinutes,
+    this.sleepEndMinutes,
   });
 
   final TimeBlock? initial;
@@ -20,6 +23,8 @@ class TimeBlockEditor extends StatefulWidget {
   final VoidCallback? onCancel;
   final String saveLabel;
   final String cancelLabel;
+  final int? sleepStartMinutes;
+  final int? sleepEndMinutes;
 
   @override
   State<TimeBlockEditor> createState() => _TimeBlockEditorState();
@@ -32,6 +37,7 @@ class _TimeBlockEditorState extends State<TimeBlockEditor> {
   late int _startMinutes;
   late int _endMinutes;
   bool _invalid = false;
+  String? _errorMsg;
 
   @override
   void initState() {
@@ -70,7 +76,10 @@ class _TimeBlockEditorState extends State<TimeBlockEditor> {
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
     if (_endMinutes <= _startMinutes) {
-      setState(() => _invalid = true);
+      setState(() {
+        _invalid = true;
+        _errorMsg = null;
+      });
       return;
     }
     final block = TimeBlock(
@@ -83,8 +92,24 @@ class _TimeBlockEditorState extends State<TimeBlockEditor> {
     final overlaps = widget.existing
         .any((b) => b.id != block.id && b.overlapsWith(block));
     if (overlaps) {
-      setState(() => _invalid = true);
+      setState(() {
+        _invalid = true;
+        _errorMsg = null;
+      });
       return;
+    }
+    if (widget.sleepStartMinutes != null && widget.sleepEndMinutes != null) {
+      final awakeStart = widget.sleepEndMinutes!;
+      final awakeEnd = widget.sleepStartMinutes!;
+      if (block.startMinutes < awakeStart || block.endMinutes > awakeEnd) {
+        setState(() {
+          _invalid = false;
+          _errorMsg =
+              'Block must be within the awake window '
+              '(${formatTime(awakeStart)} – ${formatTime(awakeEnd)}).';
+        });
+        return;
+      }
     }
     widget.onSaved(block);
   }
@@ -117,7 +142,7 @@ class _TimeBlockEditorState extends State<TimeBlockEditor> {
           Row(
             children: [
               Expanded(
-                child: _TimePickerField(
+                child: TimePickerField(
                   label: 'Start',
                   minutes: _startMinutes,
                   onTap: () => _pickTime(isStart: true),
@@ -125,7 +150,7 @@ class _TimeBlockEditorState extends State<TimeBlockEditor> {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: _TimePickerField(
+                child: TimePickerField(
                   label: 'End',
                   minutes: _endMinutes,
                   onTap: () => _pickTime(isStart: false),
@@ -133,11 +158,12 @@ class _TimeBlockEditorState extends State<TimeBlockEditor> {
               ),
             ],
           ),
-          if (_invalid) ...[
+          if (_invalid || _errorMsg != null) ...[
             const SizedBox(height: 12),
             Text(
-              'End time must be after start time and the block must not '
-              'overlap other blocks in this day type.',
+              _errorMsg ??
+                  'End time must be after start time and the block must not '
+                  'overlap other blocks in this day type.',
               style: TextStyle(color: scheme.error, fontSize: 12),
             ),
           ],
@@ -165,10 +191,14 @@ class TimeBlockEditDialog extends StatelessWidget {
     super.key,
     required this.initial,
     required this.existing,
+    this.sleepStartMinutes,
+    this.sleepEndMinutes,
   });
 
   final TimeBlock initial;
   final List<TimeBlock> existing;
+  final int? sleepStartMinutes;
+  final int? sleepEndMinutes;
 
   @override
   Widget build(BuildContext context) {
@@ -180,32 +210,8 @@ class TimeBlockEditDialog extends StatelessWidget {
         existing: existing,
         onSaved: (block) => Navigator.pop(context, block),
         onCancel: () => Navigator.pop(context),
-      ),
-    );
-  }
-}
-
-class _TimePickerField extends StatelessWidget {
-  const _TimePickerField({
-    required this.label,
-    required this.minutes,
-    required this.onTap,
-  });
-
-  final String label;
-  final int minutes;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: InputDecorator(
-        decoration: InputDecoration(
-          labelText: label,
-          border: const OutlineInputBorder(),
-        ),
-        child: Text(formatTime(minutes)),
+        sleepStartMinutes: sleepStartMinutes,
+        sleepEndMinutes: sleepEndMinutes,
       ),
     );
   }

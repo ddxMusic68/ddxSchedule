@@ -66,6 +66,8 @@ class _HomeScreenState extends State<HomeScreen> {
             builder: (_) => TimeBlockEditDialog(
               initial: block,
               existing: dayType.timeBlocks,
+              sleepStartMinutes: dayType.sleepStartMinutes,
+              sleepEndMinutes: dayType.sleepEndMinutes,
             ),
           );
           if (result != null && mounted) {
@@ -156,6 +158,8 @@ class _HomeScreenState extends State<HomeScreen> {
               now: isToday ? now : null,
               selectedBlockId: _selectedBlockId,
               onBlockTap: _showBlockDetails,
+              sleepStartMinutes: dayType?.sleepStartMinutes,
+              sleepEndMinutes: dayType?.sleepEndMinutes,
             ),
           ),
         ],

@@ -46,3 +46,4 @@ app.*.map.json
 
 .agents/
 /PLAN.md
+/opencode.json

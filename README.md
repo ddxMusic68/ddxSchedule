@@ -106,7 +106,7 @@ Tests live in the `test/` directory and run with `flutter test`.
 - [X] make time blocks editable from home menu
 - [ ] make colors alternate on home menu instead of order they were created
 - [ ] a stats menu where you can see the hours per thing per week
-- [ ] make it so you can add sleep routine and it will crop that off
+- [X] make it so you can add sleep routine and it will crop that off
 - [ ] get rid of top task and highlight which task is currently selected
 
 ## Changelog

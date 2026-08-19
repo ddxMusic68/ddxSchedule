@@ -17,6 +17,8 @@ class DayTimeline extends StatefulWidget {
     this.now,
     this.selectedBlockId,
     this.onBlockTap,
+    this.sleepStartMinutes,
+    this.sleepEndMinutes,
   });
 
   final List<TimeBlock> blocks;
@@ -37,6 +39,12 @@ class DayTimeline extends StatefulWidget {
 
   /// Called when a block is tapped. When null blocks are not tappable.
   final ValueChanged<TimeBlock>? onBlockTap;
+
+  /// When both are set, the timeline crops sleeping hours and only shows the
+  /// awake window. [sleepStartMinutes] is bedtime, [sleepEndMinutes] is
+  /// wake-up time (both minutes-since-midnight, crossing midnight).
+  final int? sleepStartMinutes;
+  final int? sleepEndMinutes;
 
   @override
   State<DayTimeline> createState() => _DayTimelineState();
@@ -78,30 +86,56 @@ class _DayTimelineState extends State<DayTimeline> {
 
   void _applyZoomFactor(double factor) => _setZoom(_zoom * factor);
 
+  bool get _hasSleep =>
+      widget.sleepStartMinutes != null && widget.sleepEndMinutes != null;
+
+  int get _awakeStart => widget.sleepEndMinutes ?? 0;
+  int get _awakeEnd => widget.sleepStartMinutes ?? 1440;
+  int get _awakeHours => (_awakeEnd - _awakeStart) ~/ 60;
+
+  /// Converts real minutes (0–1439) to display Y offset. Returns null when
+  /// the time falls outside the awake window.
+  double? _displayY(int realMinutes, double hourHeight) {
+    if (!_hasSleep) return realMinutes / 60 * hourHeight;
+    if (realMinutes < _awakeStart || realMinutes >= _awakeEnd) return null;
+    return (realMinutes - _awakeStart) / 60 * hourHeight;
+  }
+
   void _jumpToNow() {
     if (widget.fitToHeight && _zoom <= 1.0) return;
     final now = widget.now;
     if (now == null || !_controller.hasClients) return;
     final hourHeight =
         _lastHourHeight > 0 ? _lastHourHeight : widget.hourHeight;
-    final target = (now.hour - 2).clamp(0, 22) * hourHeight;
-    _controller.jumpTo(target.toDouble());
+    final nowMinutes = now.hour * 60 + now.minute;
+    final display = _displayY(nowMinutes, hourHeight);
+    if (display == null) {
+      // Now is during sleep — jump to the start of the awake window.
+      final target = math.max(0.0, _displayY(_awakeStart, hourHeight)!);
+      _controller.jumpTo(target);
+      return;
+    }
+    final target = math.max(0.0, display - 2 * hourHeight);
+    _controller.jumpTo(target);
   }
 
   @override
   Widget build(BuildContext context) {
+    final totalHours = _hasSleep ? _awakeHours : 24;
+
     if (widget.fitToHeight) {
       return LayoutBuilder(
         builder: (context, constraints) {
           final fitHourHeight =
-              (constraints.maxHeight - 2 * _TimelineBody._verticalPadding) / 24;
+              (constraints.maxHeight - 2 * _TimelineBody._verticalPadding) /
+                  totalHours;
           final hourHeight = fitHourHeight * _zoom;
           _lastHourHeight = hourHeight;
           final labelMode = hourHeight >= 40
               ? _LabelMode.everyHour
               : _LabelMode.everyTwoHours;
           final contentHeight = math.max(
-            24 * hourHeight + 2 * _TimelineBody._verticalPadding,
+            totalHours * hourHeight + 2 * _TimelineBody._verticalPadding,
             constraints.maxHeight,
           );
           return _PointerZoomRegion(
@@ -123,6 +157,8 @@ class _DayTimelineState extends State<DayTimeline> {
                           labelMode: labelMode,
                           selectedBlockId: widget.selectedBlockId,
                           onBlockTap: widget.onBlockTap,
+                          sleepStartMinutes: widget.sleepStartMinutes,
+                          sleepEndMinutes: widget.sleepEndMinutes,
                         ),
                       ),
                     ),
@@ -151,7 +187,7 @@ class _DayTimelineState extends State<DayTimeline> {
       child: SingleChildScrollView(
         controller: _controller,
         child: SizedBox(
-          height: 24 * widget.hourHeight,
+          height: totalHours * widget.hourHeight,
           child: _TimelineBody(
             blocks: widget.blocks,
             hourHeight: widget.hourHeight,
@@ -159,6 +195,8 @@ class _DayTimelineState extends State<DayTimeline> {
             labelMode: _LabelMode.everyHour,
             selectedBlockId: widget.selectedBlockId,
             onBlockTap: widget.onBlockTap,
+            sleepStartMinutes: widget.sleepStartMinutes,
+            sleepEndMinutes: widget.sleepEndMinutes,
           ),
         ),
       ),
@@ -319,6 +357,8 @@ class _TimelineBody extends StatelessWidget {
     required this.labelMode,
     this.selectedBlockId,
     this.onBlockTap,
+    this.sleepStartMinutes,
+    this.sleepEndMinutes,
   });
 
   final List<TimeBlock> blocks;
@@ -327,48 +367,78 @@ class _TimelineBody extends StatelessWidget {
   final _LabelMode labelMode;
   final String? selectedBlockId;
   final ValueChanged<TimeBlock>? onBlockTap;
+  final int? sleepStartMinutes;
+  final int? sleepEndMinutes;
+
+  bool get _hasSleep => sleepStartMinutes != null && sleepEndMinutes != null;
+
+  /// Awake start in minutes (wake-up time).
+  int get _awakeStart => sleepEndMinutes ?? 0;
+
+  /// Awake end in minutes (bedtime).
+  int get _awakeEnd => sleepStartMinutes ?? 1440;
+
+  /// Number of awake hours to render.
+  int get _awakeHours => (_awakeEnd - _awakeStart) ~/ 60;
+
+  /// Converts real minutes (0–1439) to display Y offset. Returns null when
+  /// the time falls outside the awake window.
+  double? _displayY(int realMinutes) {
+    if (!_hasSleep) return realMinutes / 60 * hourHeight;
+    if (realMinutes < _awakeStart || realMinutes >= _awakeEnd) return null;
+    return (realMinutes - _awakeStart) / 60 * hourHeight;
+  }
 
   double _nowY(DateTime now) {
     final minutes = now.hour * 60 + now.minute;
-    return minutes / 60 * hourHeight;
+    return _displayY(minutes) ?? 0;
+  }
+
+  bool get _isNowAwake {
+    if (now == null) return false;
+    final minutes = now!.hour * 60 + now!.minute;
+    if (!_hasSleep) return true;
+    return minutes >= _awakeStart && minutes < _awakeEnd;
   }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final totalHours = _hasSleep ? _awakeHours : 24;
+    final startHour = _hasSleep ? _awakeStart ~/ 60 : 0;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: _verticalPadding),
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          for (var hour = 0; hour <= 24; hour++)
+          for (var hour = 0; hour <= totalHours; hour++)
             Positioned(
               left: 0,
               right: 0,
               top: hour * hourHeight,
               child: Container(
                 height: 1,
-                color: hour % 2 == 0
+                color: (startHour + hour) % 2 == 0
                     ? scheme.outlineVariant
                     : scheme.surfaceContainerHighest,
               ),
             ),
-        for (var hour = 0; hour <= 24; hour++)
-          if (labelMode == _LabelMode.everyHour || hour % 2 == 0)
+        for (var hour = 0; hour <= totalHours; hour++)
+          if (labelMode == _LabelMode.everyHour || (startHour + hour) % 2 == 0)
             Positioned(
                 left: 0,
                 top: hour * hourHeight - _labelHeight / 2,
                 width: _labelWidth,
               child: Text(
-                formatAmPm(hour * 60),
+                formatAmPm((startHour + hour) * 60),
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
               ),
-          if (now != null)
+          if (now != null && _isNowAwake)
             Positioned(
               left: _labelWidth,
               right: 0,
@@ -395,18 +465,22 @@ class _TimelineBody extends StatelessWidget {
               ),
             ),
           for (final (index, block) in blocks.indexed)
-            Positioned(
-              left: _labelWidth + 8,
-              right: 8,
-              top: block.startMinutes / 60 * hourHeight + 2,
-              height: math.max(block.durationMinutes / 60 * hourHeight - 4, 4),
-              child: _TimeBlockBar(
-                block: block,
-                index: index,
-                selected: selectedBlockId == block.id,
-                onTap: onBlockTap == null ? null : () => onBlockTap!(block),
+            if (_displayY(block.startMinutes) != null)
+              Positioned(
+                left: _labelWidth + 8,
+                right: 8,
+                top: _displayY(block.startMinutes)! + 2,
+                height: math.max(
+                  block.durationMinutes / 60 * hourHeight - 4,
+                  4,
+                ),
+                child: _TimeBlockBar(
+                  block: block,
+                  index: index,
+                  selected: selectedBlockId == block.id,
+                  onTap: onBlockTap == null ? null : () => onBlockTap!(block),
+                ),
               ),
-            ),
         ],
       ),
     );

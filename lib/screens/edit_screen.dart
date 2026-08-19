@@ -6,6 +6,7 @@ import '../providers/schedule_provider.dart';
 import '../utils/ids.dart';
 import '../utils/time_format.dart';
 import '../widgets/time_block_editor.dart';
+import '../widgets/time_picker_field.dart';
 import 'settings_screen.dart';
 
 class EditScreen extends StatelessWidget {
@@ -177,6 +178,8 @@ class _TimeBlocksTabState extends State<_TimeBlocksTab> {
       builder: (_) => _TimeBlockFormDialog(
         initial: initial,
         existing: dayType.timeBlocks,
+        sleepStartMinutes: dayType.sleepStartMinutes,
+        sleepEndMinutes: dayType.sleepEndMinutes,
       ),
     );
     if (block == null) return;
@@ -330,6 +333,10 @@ class _DayTypeFormDialogState extends State<_DayTypeFormDialog> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
   late final TextEditingController _descriptionController;
+  late bool _hasSleep;
+  late int _sleepStartMinutes;
+  late int _sleepEndMinutes;
+  String? _sleepError;
 
   @override
   void initState() {
@@ -337,6 +344,9 @@ class _DayTypeFormDialogState extends State<_DayTypeFormDialog> {
     _nameController = TextEditingController(text: widget.initial?.name ?? '');
     _descriptionController =
         TextEditingController(text: widget.initial?.description ?? '');
+    _hasSleep = widget.initial?.hasSleepSchedule ?? false;
+    _sleepStartMinutes = widget.initial?.sleepStartMinutes ?? 1380; // 11 PM
+    _sleepEndMinutes = widget.initial?.sleepEndMinutes ?? 420; // 7 AM
   }
 
   @override
@@ -346,15 +356,58 @@ class _DayTypeFormDialogState extends State<_DayTypeFormDialog> {
     super.dispose();
   }
 
+  Future<void> _pickSleepTime({required bool isStart}) async {
+    final current = isStart ? _sleepStartMinutes : _sleepEndMinutes;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: current ~/ 60, minute: current % 60),
+    );
+    if (picked == null) return;
+    setState(() {
+      if (isStart) {
+        _sleepStartMinutes = picked.hour * 60 + picked.minute;
+      } else {
+        _sleepEndMinutes = picked.hour * 60 + picked.minute;
+      }
+      _sleepError = null;
+    });
+  }
+
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
+    if (_hasSleep && _sleepStartMinutes == _sleepEndMinutes) {
+      setState(() => _sleepError = 'Sleep start and end must differ.');
+      return;
+    }
+    final blocks = widget.initial?.timeBlocks ?? const [];
+    if (_hasSleep) {
+      final tempDayType = DayType(
+        id: '',
+        name: '',
+        sleepStartMinutes: _sleepStartMinutes,
+        sleepEndMinutes: _sleepEndMinutes,
+      );
+      for (final block in blocks) {
+        if (tempDayType.blockOverlapsSleep(block)) {
+          setState(() {
+            _sleepError =
+                'Time block "${block.name}" overlaps with sleep hours '
+                '(${formatTime(_sleepEndMinutes)} – ${formatTime(_sleepStartMinutes)}). '
+                'Adjust the block first.';
+          });
+          return;
+        }
+      }
+    }
     Navigator.pop(
       context,
       DayType(
         id: widget.initial?.id ?? newId('daytype'),
         name: _nameController.text.trim(),
         description: _descriptionController.text.trim(),
-        timeBlocks: widget.initial?.timeBlocks ?? const [],
+        timeBlocks: blocks,
+        sleepStartMinutes: _hasSleep ? _sleepStartMinutes : null,
+        sleepEndMinutes: _hasSleep ? _sleepEndMinutes : null,
       ),
     );
   }
@@ -384,6 +437,49 @@ class _DayTypeFormDialogState extends State<_DayTypeFormDialog> {
               minLines: 3,
               maxLines: 6,
             ),
+            const SizedBox(height: 16),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Sleep schedule'),
+              subtitle: const Text('Crop sleeping hours from the timeline'),
+              value: _hasSleep,
+              onChanged: (value) => setState(() {
+                _hasSleep = value;
+                _sleepError = null;
+              }),
+            ),
+            if (_hasSleep) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TimePickerField(
+                      label: 'Sleep begins',
+                      minutes: _sleepStartMinutes,
+                      onTap: () => _pickSleepTime(isStart: true),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TimePickerField(
+                      label: 'Sleep ends',
+                      minutes: _sleepEndMinutes,
+                      onTap: () => _pickSleepTime(isStart: false),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (_sleepError != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                _sleepError!,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                  fontSize: 12,
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -399,10 +495,17 @@ class _DayTypeFormDialogState extends State<_DayTypeFormDialog> {
 }
 
 class _TimeBlockFormDialog extends StatelessWidget {
-  const _TimeBlockFormDialog({this.initial, required this.existing});
+  const _TimeBlockFormDialog({
+    this.initial,
+    required this.existing,
+    this.sleepStartMinutes,
+    this.sleepEndMinutes,
+  });
 
   final TimeBlock? initial;
   final List<TimeBlock> existing;
+  final int? sleepStartMinutes;
+  final int? sleepEndMinutes;
 
   @override
   Widget build(BuildContext context) {
@@ -414,6 +517,8 @@ class _TimeBlockFormDialog extends StatelessWidget {
         existing: existing,
         onSaved: (block) => Navigator.pop(context, block),
         onCancel: () => Navigator.pop(context),
+        sleepStartMinutes: sleepStartMinutes,
+        sleepEndMinutes: sleepEndMinutes,
       ),
     );
   }
