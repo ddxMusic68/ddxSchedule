@@ -108,6 +108,7 @@ Tests live in the `test/` directory and run with `flutter test`.
 - [ ] a stats menu where you can see the hours per thing per week
 - [X] make it so you can add sleep routine and it will crop that off
 - [ ] get rid of top task and highlight which task is currently selected
+- [X] make it so you can edit multiple at a time
 
 ## Changelog
 ### Version 1.1.0

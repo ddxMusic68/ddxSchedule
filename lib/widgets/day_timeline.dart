@@ -16,7 +16,9 @@ class DayTimeline extends StatefulWidget {
     this.fitToHeight = true,
     this.now,
     this.selectedBlockId,
+    this.selectedBlockIds,
     this.onBlockTap,
+    this.onBlockLongPress,
     this.sleepStartMinutes,
     this.sleepEndMinutes,
   });
@@ -37,8 +39,14 @@ class DayTimeline extends StatefulWidget {
   /// Id of the block to render highlighted, or null for none.
   final String? selectedBlockId;
 
+  /// Set of block ids to render as selected in multi-select mode.
+  final Set<String>? selectedBlockIds;
+
   /// Called when a block is tapped. When null blocks are not tappable.
   final ValueChanged<TimeBlock>? onBlockTap;
+
+  /// Called when a block is long-pressed. When null long press is disabled.
+  final ValueChanged<TimeBlock>? onBlockLongPress;
 
   /// When both are set, the timeline crops sleeping hours and only shows the
   /// awake window. [sleepStartMinutes] is bedtime, [sleepEndMinutes] is
@@ -156,7 +164,9 @@ class _DayTimelineState extends State<DayTimeline> {
                           now: widget.now,
                           labelMode: labelMode,
                           selectedBlockId: widget.selectedBlockId,
+                          selectedBlockIds: widget.selectedBlockIds,
                           onBlockTap: widget.onBlockTap,
+                          onBlockLongPress: widget.onBlockLongPress,
                           sleepStartMinutes: widget.sleepStartMinutes,
                           sleepEndMinutes: widget.sleepEndMinutes,
                         ),
@@ -194,7 +204,9 @@ class _DayTimelineState extends State<DayTimeline> {
             now: widget.now,
             labelMode: _LabelMode.everyHour,
             selectedBlockId: widget.selectedBlockId,
+            selectedBlockIds: widget.selectedBlockIds,
             onBlockTap: widget.onBlockTap,
+            onBlockLongPress: widget.onBlockLongPress,
             sleepStartMinutes: widget.sleepStartMinutes,
             sleepEndMinutes: widget.sleepEndMinutes,
           ),
@@ -356,7 +368,9 @@ class _TimelineBody extends StatelessWidget {
     required this.now,
     required this.labelMode,
     this.selectedBlockId,
+    this.selectedBlockIds,
     this.onBlockTap,
+    this.onBlockLongPress,
     this.sleepStartMinutes,
     this.sleepEndMinutes,
   });
@@ -366,7 +380,9 @@ class _TimelineBody extends StatelessWidget {
   final DateTime? now;
   final _LabelMode labelMode;
   final String? selectedBlockId;
+  final Set<String>? selectedBlockIds;
   final ValueChanged<TimeBlock>? onBlockTap;
+  final ValueChanged<TimeBlock>? onBlockLongPress;
   final int? sleepStartMinutes;
   final int? sleepEndMinutes;
 
@@ -477,8 +493,14 @@ class _TimelineBody extends StatelessWidget {
                 child: _TimeBlockBar(
                   block: block,
                   index: index,
-                  selected: selectedBlockId == block.id,
+                  selected: selectedBlockId == block.id ||
+                      (selectedBlockIds?.contains(block.id) ?? false),
+                  isCurrent: now != null &&
+                      now!.hour * 60 + now!.minute >= block.startMinutes &&
+                      now!.hour * 60 + now!.minute < block.endMinutes,
                   onTap: onBlockTap == null ? null : () => onBlockTap!(block),
+                  onLongPress:
+                      onBlockLongPress == null ? null : () => onBlockLongPress!(block),
                 ),
               ),
         ],
@@ -492,13 +514,17 @@ class _TimeBlockBar extends StatelessWidget {
     required this.block,
     required this.index,
     this.selected = false,
+    this.isCurrent = false,
     this.onTap,
+    this.onLongPress,
   });
 
   final TimeBlock block;
   final int index;
   final bool selected;
+  final bool isCurrent;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -510,6 +536,7 @@ class _TimeBlockBar extends StatelessWidget {
     return GestureDetector(
       key: ValueKey('time-block-${block.id}'),
       onTap: onTap,
+      onLongPress: onLongPress,
       child: Container(
         width: double.infinity,
         clipBehavior: Clip.hardEdge,
@@ -519,8 +546,12 @@ class _TimeBlockBar extends StatelessWidget {
               : scheme.secondaryContainer,
           borderRadius: BorderRadius.circular(4),
           border: Border.all(
-            color: selected ? scheme.primary : foreground.withValues(alpha: 0.2),
-            width: selected ? 2 : 1,
+            color: isCurrent
+                ? Colors.white
+                : selected
+                    ? scheme.primary
+                    : foreground.withValues(alpha: 0.2),
+            width: isCurrent || selected ? 2 : 1,
           ),
         ),
         child: LayoutBuilder(

@@ -25,6 +25,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   late DateTime _selectedDate;
   String? _selectedBlockId;
+  bool _selectionMode = false;
+  final Set<String> _selectedBlockIds = {};
 
   @override
   void initState() {
@@ -36,6 +38,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _changeDay(int days) {
     setState(() {
       _selectedBlockId = null;
+      _exitSelectionMode();
       _selectedDate =
           DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day + days);
     });
@@ -44,12 +47,112 @@ class _HomeScreenState extends State<HomeScreen> {
   void _goToToday() {
     setState(() {
       _selectedBlockId = null;
+      _exitSelectionMode();
       final now = widget.clock();
       _selectedDate = DateTime(now.year, now.month, now.day);
     });
   }
 
+  void _exitSelectionMode() {
+    _selectionMode = false;
+    _selectedBlockIds.clear();
+  }
+
+  void _onBlockLongPress(TimeBlock block) {
+    setState(() {
+      _selectionMode = true;
+      _selectedBlockIds.add(block.id);
+      _selectedBlockId = null;
+    });
+  }
+
+  void _onBlockTapInSelection(TimeBlock block) {
+    setState(() {
+      if (_selectedBlockIds.contains(block.id)) {
+        _selectedBlockIds.remove(block.id);
+        if (_selectedBlockIds.isEmpty) {
+          _selectionMode = false;
+        }
+      } else {
+        _selectedBlockIds.add(block.id);
+      }
+    });
+  }
+
+  bool _canShiftBlocks(List<TimeBlock> allBlocks, Set<String> ids, int delta,
+      {int? sleepStartMinutes, int? sleepEndMinutes}) {
+    for (final block in allBlocks) {
+      if (!ids.contains(block.id)) continue;
+      final newStart = block.startMinutes + delta;
+      final newEnd = block.endMinutes + delta;
+      if (newStart < 0 || newEnd > 1440) return false;
+      if (sleepStartMinutes != null && sleepEndMinutes != null) {
+        final awakeStart = sleepEndMinutes;
+        final awakeEnd = sleepStartMinutes;
+        if (newStart < awakeStart || newEnd > awakeEnd) return false;
+      }
+      final shifted = block.copyWith(startMinutes: newStart, endMinutes: newEnd);
+      for (final other in allBlocks) {
+        if (other.id == block.id || ids.contains(other.id)) continue;
+        if (shifted.overlapsWith(other)) return false;
+      }
+    }
+    return true;
+  }
+
+  Future<void> _shiftSelected(int delta) async {
+    final schedule = context.read<ScheduleProvider>();
+    final weekday = Weekday.fromDateTime(_selectedDate);
+    final dayType = schedule.dayTypeForWeekday(weekday);
+    if (dayType == null) return;
+
+    final allBlocks = dayType.timeBlocks;
+    if (!_canShiftBlocks(
+      allBlocks,
+      _selectedBlockIds,
+      delta,
+      sleepStartMinutes: dayType.sleepStartMinutes,
+      sleepEndMinutes: dayType.sleepEndMinutes,
+    )) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Cannot move: would overlap another block or go out of bounds')),
+      );
+      return;
+    }
+
+    final previousBlocks = List<TimeBlock>.from(allBlocks);
+    final updatedBlocks = [
+      for (final block in allBlocks)
+        if (_selectedBlockIds.contains(block.id))
+          block.copyWith(
+            startMinutes: block.startMinutes + delta,
+            endMinutes: block.endMinutes + delta,
+          )
+        else
+          block,
+    ];
+    await schedule.bulkUpdateTimeBlocks(dayType.id, updatedBlocks);
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Moved ${_selectedBlockIds.length} block(s) by ${delta > 0 ? '+' : ''}${delta ~/ 60}h${delta % 60 != 0 ? ' ${delta % 60}m' : ''}'),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () async {
+            await schedule.bulkUpdateTimeBlocks(dayType.id, previousBlocks);
+          },
+        ),
+      ),
+    );
+  }
+
   Future<void> _showBlockDetails(TimeBlock block) async {
+    if (_selectionMode) {
+      _onBlockTapInSelection(block);
+      return;
+    }
     final schedule = context.read<ScheduleProvider>();
     final weekday = Weekday.fromDateTime(_selectedDate);
     final dayType = schedule.dayTypeForWeekday(weekday);
@@ -135,15 +238,6 @@ class _HomeScreenState extends State<HomeScreen> {
             onNext: () => _changeDay(1),
             onToday: _goToToday,
           ),
-          if (dayType != null)
-            _SummaryHeader(
-              title: currentBlock == null
-                  ? dayType.name
-                  : 'current: ${currentBlock.name}, '
-                      '${formatTime(currentBlock.startMinutes)}-'
-                      '${formatTime(currentBlock.endMinutes)}',
-              description: currentBlock?.description ?? dayType.description,
-            ),
           if (dayType == null)
             const _EmptyBanner(
               text: 'No day type assigned for this day. Assign one in the Week tab.',
@@ -156,12 +250,20 @@ class _HomeScreenState extends State<HomeScreen> {
             child: DayTimeline(
               blocks: blocks,
               now: isToday ? now : null,
-              selectedBlockId: _selectedBlockId,
+              selectedBlockId: _selectionMode ? null : _selectedBlockId,
+              selectedBlockIds: _selectionMode ? _selectedBlockIds : null,
               onBlockTap: _showBlockDetails,
+              onBlockLongPress: _onBlockLongPress,
               sleepStartMinutes: dayType?.sleepStartMinutes,
               sleepEndMinutes: dayType?.sleepEndMinutes,
             ),
           ),
+          if (_selectionMode && _selectedBlockIds.isNotEmpty)
+            _SelectionToolbar(
+              count: _selectedBlockIds.length,
+              onShift: _shiftSelected,
+              onDone: () => setState(_exitSelectionMode),
+            ),
         ],
       ),
     );
@@ -210,46 +312,6 @@ class _DateBar extends StatelessWidget {
             tooltip: 'Next day',
             onPressed: onNext,
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SummaryHeader extends StatelessWidget {
-  const _SummaryHeader({required this.title, required this.description});
-
-  final String title;
-  final String description;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final foreground = scheme.onPrimaryContainer;
-    return Container(
-      key: const ValueKey('current-block-header'),
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              title,
-              style: TextStyle(color: foreground, fontWeight: FontWeight.bold),
-            ),
-          ),
-          if (description.isNotEmpty)
-            Expanded(
-              child: Text(
-                description,
-                textAlign: TextAlign.right,
-                style: TextStyle(color: foreground.withValues(alpha: 0.8)),
-              ),
-            ),
         ],
       ),
     );
@@ -332,6 +394,88 @@ class _EmptyBanner extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SelectionToolbar extends StatelessWidget {
+  const _SelectionToolbar({
+    required this.count,
+    required this.onShift,
+    required this.onDone,
+  });
+
+  final int count;
+  final ValueChanged<int> onShift;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        border: Border(
+          top: BorderSide(color: scheme.outlineVariant),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            Icon(Icons.check_circle, size: 18, color: scheme.primary),
+            const SizedBox(width: 6),
+            Text(
+              '$count selected',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+            const Spacer(),
+            _ShiftButton(label: '-1h', delta: -60, onPressed: () => onShift(-60)),
+            const SizedBox(width: 4),
+            _ShiftButton(label: '-15m', delta: -15, onPressed: () => onShift(-15)),
+            const SizedBox(width: 4),
+            _ShiftButton(label: '+15m', delta: 15, onPressed: () => onShift(15)),
+            const SizedBox(width: 4),
+            _ShiftButton(label: '+1h', delta: 60, onPressed: () => onShift(60)),
+            const SizedBox(width: 8),
+            IconButton(
+              icon: const Icon(Icons.check, size: 20),
+              tooltip: 'Done',
+              onPressed: onDone,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ShiftButton extends StatelessWidget {
+  const _ShiftButton({
+    required this.label,
+    required this.delta,
+    required this.onPressed,
+  });
+
+  final String label;
+  final int delta;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 32,
+      child: FilledButton.tonal(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          visualDensity: VisualDensity.compact,
+        ),
+        child: Text(label, style: const TextStyle(fontSize: 12)),
       ),
     );
   }

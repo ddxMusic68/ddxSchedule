@@ -91,6 +91,20 @@ class ScheduleProvider extends ChangeNotifier {
     await _persist();
   }
 
+  Future<void> bulkUpdateTimeBlocks(
+    String dayTypeId,
+    List<TimeBlock> blocks,
+  ) async {
+    _dayTypes = [
+      for (final day in _dayTypes)
+        if (day.id == dayTypeId)
+          day.copyWith(timeBlocks: blocks)
+        else
+          day,
+    ];
+    await _persist();
+  }
+
   Future<void> deleteTimeBlock(String dayTypeId, String blockId) async {
     _dayTypes = [
       for (final day in _dayTypes)
