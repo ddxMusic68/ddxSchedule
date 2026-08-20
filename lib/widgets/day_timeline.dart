@@ -19,6 +19,7 @@ class DayTimeline extends StatefulWidget {
     this.selectedBlockIds,
     this.onBlockTap,
     this.onBlockLongPress,
+    this.onDoubleTapAtMinutes,
     this.sleepStartMinutes,
     this.sleepEndMinutes,
   });
@@ -192,7 +193,7 @@ class _DayTimelineState extends State<DayTimeline> {
               ],
             ),
           );
-        },
+        }
       );
     }
 
@@ -377,6 +378,7 @@ class _TimelineBody extends StatelessWidget {
     this.selectedBlockIds,
     this.onBlockTap,
     this.onBlockLongPress,
+    this.onDoubleTapAtMinutes,
     this.sleepStartMinutes,
     this.sleepEndMinutes,
   });
@@ -389,6 +391,7 @@ class _TimelineBody extends StatelessWidget {
   final Set<String>? selectedBlockIds;
   final ValueChanged<TimeBlock>? onBlockTap;
   final ValueChanged<TimeBlock>? onBlockLongPress;
+  final ValueChanged<int>? onDoubleTapAtMinutes;
   final int? sleepStartMinutes;
   final int? sleepEndMinutes;
 
@@ -423,6 +426,24 @@ class _TimelineBody extends StatelessWidget {
     return minutes >= _awakeStart && minutes < _awakeEnd;
   }
 
+  /// Converts a display Y offset back to minutes-since-midnight.
+  int _displayYToMinutes(double y) {
+    final raw = (y / hourHeight * 60).round();
+    if (!_hasSleep) return raw.clamp(0, 1439);
+    return (raw + _awakeStart).clamp(0, 1439);
+  }
+
+  /// Returns true if the tap at [localY] lands on an existing block.
+  bool _hitTestBlock(double localY) {
+    final minutes = _displayYToMinutes(localY);
+    for (final block in blocks) {
+      if (minutes >= block.startMinutes && minutes < block.endMinutes) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -433,7 +454,17 @@ class _TimelineBody extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: _verticalPadding),
-      child: Stack(
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onDoubleTapDown: onDoubleTapAtMinutes != null
+            ? (details) {
+                final y = details.localPosition.dy - _verticalPadding;
+                if (y < 0 || _hitTestBlock(y)) return;
+                final minutes = _displayYToMinutes(y);
+                onDoubleTapAtMinutes!(minutes);
+              }
+            : null,
+        child: Stack(
         clipBehavior: Clip.none,
         children: [
           for (var hour = 0; hour <= totalHours; hour++)
@@ -512,6 +543,7 @@ class _TimelineBody extends StatelessWidget {
                 ),
               ),
         ],
+        ),
       ),
     );
   }
