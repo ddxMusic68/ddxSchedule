@@ -4,6 +4,7 @@ import '../models/day_of_week.dart';
 import '../models/day_type_model.dart';
 import '../providers/schedule_provider.dart';
 import '../widgets/week_menu.dart';
+import '../widgets/weekly_pie_chart.dart';
 import 'settings_screen.dart';
 
 class WeeklyScreen extends StatelessWidget {
@@ -77,6 +78,17 @@ class WeeklyScreen extends StatelessWidget {
       for (final day in Weekday.values) day: schedule.dayTypeForWeekday(day),
     };
 
+    // Aggregate minutes by block name across the week.
+    final minutesByLabel = <String, int>{};
+    for (final dayType in assignments.values) {
+      if (dayType == null) continue;
+      for (final block in dayType.timeBlocks) {
+        final name = block.name.isEmpty ? 'Unnamed' : block.name;
+        minutesByLabel[name] =
+            (minutesByLabel[name] ?? 0) + block.durationMinutes;
+      }
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Week'),
@@ -107,6 +119,8 @@ class WeeklyScreen extends StatelessWidget {
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
           ),
+          const SizedBox(height: 24),
+          WeeklyPieChart(minutesByLabel: minutesByLabel),
         ],
       ),
     );

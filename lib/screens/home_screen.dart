@@ -121,7 +121,6 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    final previousBlocks = List<TimeBlock>.from(allBlocks);
     final updatedBlocks = [
       for (final block in allBlocks)
         if (_selectedBlockIds.contains(block.id))
@@ -133,19 +132,6 @@ class _HomeScreenState extends State<HomeScreen> {
           block,
     ];
     await schedule.bulkUpdateTimeBlocks(dayType.id, updatedBlocks);
-
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Moved ${_selectedBlockIds.length} block(s) by ${delta > 0 ? '+' : ''}${delta ~/ 60}h${delta % 60 != 0 ? ' ${delta % 60}m' : ''}'),
-        action: SnackBarAction(
-          label: 'Undo',
-          onPressed: () async {
-            await schedule.bulkUpdateTimeBlocks(dayType.id, previousBlocks);
-          },
-        ),
-      ),
-    );
   }
 
   Future<void> _showBlockDetails(TimeBlock block) async {
@@ -199,7 +185,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final blocks = dayType?.timeBlocks ?? const <TimeBlock>[];
     final now = widget.clock();
     final isToday = _selectedDate == DateTime(now.year, now.month, now.day);
-    final nowMinutes = now.hour * 60 + now.minute;
 
     return Scaffold(
       appBar: AppBar(
