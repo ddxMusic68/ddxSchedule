@@ -200,15 +200,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final now = widget.clock();
     final isToday = _selectedDate == DateTime(now.year, now.month, now.day);
     final nowMinutes = now.hour * 60 + now.minute;
-    TimeBlock? currentBlock;
-    if (isToday) {
-      for (final block in blocks) {
-        if (nowMinutes >= block.startMinutes && nowMinutes < block.endMinutes) {
-          currentBlock = block;
-          break;
-        }
-      }
-    }
 
     return Scaffold(
       appBar: AppBar(
