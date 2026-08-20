@@ -48,6 +48,10 @@ class DayTimeline extends StatefulWidget {
   /// Called when a block is long-pressed. When null long press is disabled.
   final ValueChanged<TimeBlock>? onBlockLongPress;
 
+  /// Called when the user double-taps an empty area of the timeline.
+  /// Passes the minutes-since-midnight at the tapped position.
+  final ValueChanged<int>? onDoubleTapAtMinutes;
+
   /// When both are set, the timeline crops sleeping hours and only shows the
   /// awake window. [sleepStartMinutes] is bedtime, [sleepEndMinutes] is
   /// wake-up time (both minutes-since-midnight, crossing midnight).
@@ -167,6 +171,7 @@ class _DayTimelineState extends State<DayTimeline> {
                           selectedBlockIds: widget.selectedBlockIds,
                           onBlockTap: widget.onBlockTap,
                           onBlockLongPress: widget.onBlockLongPress,
+                          onDoubleTapAtMinutes: widget.onDoubleTapAtMinutes,
                           sleepStartMinutes: widget.sleepStartMinutes,
                           sleepEndMinutes: widget.sleepEndMinutes,
                         ),
@@ -207,6 +212,7 @@ class _DayTimelineState extends State<DayTimeline> {
             selectedBlockIds: widget.selectedBlockIds,
             onBlockTap: widget.onBlockTap,
             onBlockLongPress: widget.onBlockLongPress,
+            onDoubleTapAtMinutes: widget.onDoubleTapAtMinutes,
             sleepStartMinutes: widget.sleepStartMinutes,
             sleepEndMinutes: widget.sleepEndMinutes,
           ),
@@ -423,6 +429,8 @@ class _TimelineBody extends StatelessWidget {
     final totalHours = _hasSleep ? _awakeHours : 24;
     final startHour = _hasSleep ? _awakeStart ~/ 60 : 0;
 
+    final sorted = blocks.toList()..sort((a, b) => a.startMinutes.compareTo(b.startMinutes));
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: _verticalPadding),
       child: Stack(
@@ -480,7 +488,7 @@ class _TimelineBody extends StatelessWidget {
                 ],
               ),
             ),
-          for (final (index, block) in blocks.indexed)
+          for (final (index, block) in sorted.indexed)
             if (_displayY(block.startMinutes) != null)
               Positioned(
                 left: _labelWidth + 8,

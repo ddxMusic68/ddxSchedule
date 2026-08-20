@@ -26,6 +26,7 @@ class _HomeScreenState extends State<HomeScreen> {
   late DateTime _selectedDate;
   String? _selectedBlockId;
   bool _selectionMode = false;
+  int _selectionStepMinutes = 15;
   final Set<String> _selectedBlockIds = {};
 
   @override
@@ -237,6 +238,8 @@ class _HomeScreenState extends State<HomeScreen> {
           if (_selectionMode && _selectedBlockIds.isNotEmpty)
             _SelectionToolbar(
               count: _selectedBlockIds.length,
+              stepMinutes: _selectionStepMinutes,
+              onStepChanged: (m) => setState(() => _selectionStepMinutes = m),
               onShift: _shiftSelected,
               onDone: () => setState(_exitSelectionMode),
             ),
@@ -378,13 +381,61 @@ class _EmptyBanner extends StatelessWidget {
 class _SelectionToolbar extends StatelessWidget {
   const _SelectionToolbar({
     required this.count,
+    required this.stepMinutes,
+    required this.onStepChanged,
     required this.onShift,
     required this.onDone,
   });
 
   final int count;
+  final int stepMinutes;
+  final ValueChanged<int> onStepChanged;
   final ValueChanged<int> onShift;
   final VoidCallback onDone;
+
+  String _label(int minutes) {
+    final h = minutes ~/ 60;
+    final m = minutes % 60;
+    if (h > 0 && m > 0) return '${h}h ${m}m';
+    if (h > 0) return '${h}h';
+    return '${m}m';
+  }
+
+  Future<void> _pickStep(BuildContext context) async {
+    final controller = TextEditingController(text: '$stepMinutes');
+    final result = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Step size'),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          autofocus: true,
+          decoration: const InputDecoration(
+            suffixText: 'minutes',
+          ),
+          onSubmitted: (v) {
+            final n = int.tryParse(v);
+            if (n != null && n > 0 && n <= 720) Navigator.pop(ctx, n);
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final n = int.tryParse(controller.text);
+              if (n != null && n > 0 && n <= 720) Navigator.pop(ctx, n);
+            },
+            child: const Text('Set'),
+          ),
+        ],
+      ),
+    );
+    if (result != null) onStepChanged(result);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -410,13 +461,36 @@ class _SelectionToolbar extends StatelessWidget {
                   ),
             ),
             const Spacer(),
-            _ShiftButton(label: '-1h', delta: -60, onPressed: () => onShift(-60)),
-            const SizedBox(width: 4),
-            _ShiftButton(label: '-15m', delta: -15, onPressed: () => onShift(-15)),
-            const SizedBox(width: 4),
-            _ShiftButton(label: '+15m', delta: 15, onPressed: () => onShift(15)),
-            const SizedBox(width: 4),
-            _ShiftButton(label: '+1h', delta: 60, onPressed: () => onShift(60)),
+            IconButton(
+              icon: const Icon(Icons.remove, size: 20),
+              tooltip: '-${_label(stepMinutes)}',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => onShift(-stepMinutes),
+            ),
+            GestureDetector(
+              onTap: () => _pickStep(context),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  _label(stepMinutes),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onPrimaryContainer,
+                  ),
+                ),
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.add, size: 20),
+              tooltip: '+${_label(stepMinutes)}',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => onShift(stepMinutes),
+            ),
             const SizedBox(width: 8),
             IconButton(
               icon: const Icon(Icons.check, size: 20),
@@ -425,33 +499,6 @@ class _SelectionToolbar extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _ShiftButton extends StatelessWidget {
-  const _ShiftButton({
-    required this.label,
-    required this.delta,
-    required this.onPressed,
-  });
-
-  final String label;
-  final int delta;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 32,
-      child: FilledButton.tonal(
-        onPressed: onPressed,
-        style: FilledButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          visualDensity: VisualDensity.compact,
-        ),
-        child: Text(label, style: const TextStyle(fontSize: 12)),
       ),
     );
   }
