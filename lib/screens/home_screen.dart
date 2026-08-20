@@ -178,6 +178,43 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) setState(() => _selectedBlockId = null);
   }
 
+  Future<void> _onDoubleTapAtMinutes(int minutes) async {
+    final schedule = context.read<ScheduleProvider>();
+    final weekday = Weekday.fromDateTime(_selectedDate);
+    final dayType = schedule.dayTypeForWeekday(weekday);
+    if (dayType == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No day type assigned for this day')),
+        );
+      }
+      return;
+    }
+
+    final snapped = (minutes / 15).round() * 15;
+    final start = snapped.clamp(0, 1439);
+    final end = (start + 60).clamp(0, 1440);
+
+    final result = await showDialog<TimeBlock>(
+      context: context,
+      builder: (_) => TimeBlockEditDialog(
+        title: 'Create Time Block',
+        initial: TimeBlock(
+          id: '',
+          name: '',
+          startMinutes: start,
+          endMinutes: end,
+        ),
+        existing: dayType.timeBlocks,
+        sleepStartMinutes: dayType.sleepStartMinutes,
+        sleepEndMinutes: dayType.sleepEndMinutes,
+      ),
+    );
+    if (result != null && mounted) {
+      await schedule.addTimeBlock(dayType.id, result);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final schedule = context.watch<ScheduleProvider>();
@@ -231,6 +268,7 @@ class _HomeScreenState extends State<HomeScreen> {
               selectedBlockIds: _selectionMode ? _selectedBlockIds : null,
               onBlockTap: _showBlockDetails,
               onBlockLongPress: _onBlockLongPress,
+              onDoubleTapAtMinutes: _onDoubleTapAtMinutes,
               sleepStartMinutes: dayType?.sleepStartMinutes,
               sleepEndMinutes: dayType?.sleepEndMinutes,
             ),

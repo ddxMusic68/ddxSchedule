@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -71,23 +72,40 @@ class _DayTimelineState extends State<DayTimeline> {
   final ScrollController _controller = ScrollController();
   double _zoom = 1.0;
   double _lastHourHeight = 0;
+  Timer? _clockTimer;
+  late DateTime _currentTime;
+
+  DateTime? get _now => widget.now != null ? _currentTime : null;
 
   @override
   void initState() {
     super.initState();
+    _currentTime = widget.now ?? DateTime.now();
+    _startClock();
     WidgetsBinding.instance.addPostFrameCallback((_) => _jumpToNow());
+  }
+
+  void _startClock() {
+    _clockTimer?.cancel();
+    if (widget.now == null) return;
+    _clockTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      setState(() => _currentTime = DateTime.now());
+    });
   }
 
   @override
   void didUpdateWidget(DayTimeline oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.now != oldWidget.now) {
+      _currentTime = widget.now ?? DateTime.now();
+      _startClock();
       _jumpToNow();
     }
   }
 
   @override
   void dispose() {
+    _clockTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -116,7 +134,7 @@ class _DayTimelineState extends State<DayTimeline> {
 
   void _jumpToNow() {
     if (widget.fitToHeight && _zoom <= 1.0) return;
-    final now = widget.now;
+    final now = _now;
     if (now == null || !_controller.hasClients) return;
     final hourHeight =
         _lastHourHeight > 0 ? _lastHourHeight : widget.hourHeight;
@@ -166,7 +184,7 @@ class _DayTimelineState extends State<DayTimeline> {
                         child: _TimelineBody(
                           blocks: widget.blocks,
                           hourHeight: hourHeight,
-                          now: widget.now,
+                          now: _now,
                           labelMode: labelMode,
                           selectedBlockId: widget.selectedBlockId,
                           selectedBlockIds: widget.selectedBlockIds,

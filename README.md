@@ -103,17 +103,23 @@ Tests live in the `test/` directory and run with `flutter test`.
 
 ## Todo
 - [ ] make errors red and come up from the bottom of the screen
+- [ ] make it so you create a time block and you can use that for multiple days
+- [ ] 
+
+## Changelog
+### Version 1.2.0
+
+### Version 1.1.1
+- [X] make current time auto update
+
+### Version 1.1.0
+- [X] make about section
 - [X] make time blocks editable from home menu
 - [X] make colors alternate on home menu instead of order they were created
 - [X] a stats menu where you can see the hours per thing per week
 - [X] make it so you can add sleep routine and it will crop that off
 - [X] get rid of top task and highlight which task is currently selected
 - [X] make it so you can edit multiple at a time
-
-## Changelog
-### Version 1.1.0
-- [X] make about section
-
 
 ### Version 1.0.0
 - [X] shrink top and bottom nav bars

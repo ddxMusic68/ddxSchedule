@@ -191,12 +191,14 @@ class TimeBlockEditDialog extends StatelessWidget {
     super.key,
     required this.initial,
     required this.existing,
+    this.title = 'Edit Time Block',
     this.sleepStartMinutes,
     this.sleepEndMinutes,
   });
 
   final TimeBlock initial;
   final List<TimeBlock> existing;
+  final String title;
   final int? sleepStartMinutes;
   final int? sleepEndMinutes;
 
@@ -204,7 +206,7 @@ class TimeBlockEditDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     return AlertDialog(
       scrollable: true,
-      title: const Text('Edit Time Block'),
+      title: Text(title),
       content: TimeBlockEditor(
         initial: initial,
         existing: existing,
